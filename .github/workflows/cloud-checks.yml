@@ -96,6 +96,6 @@ jobs:
         with: { version: "0.9.6", enable-cache: false }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: uv sync --offline --frozen --group dev
+      - run: uv sync --offline --frozen --extra dev
       - run: uv run --offline pytest tests
       - run: uv run --offline ruff check .
