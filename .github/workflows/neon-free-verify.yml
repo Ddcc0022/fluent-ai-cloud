@@ -42,9 +42,10 @@ jobs:
                   print("EXTENSIONS", [row[0] for row in cur.fetchall()])
                   cur.execute("select schemaname, tablename from pg_tables where schemaname in ('public', 'research_only') order by schemaname, tablename")
                   print("TABLES", [tuple(row) for row in cur.fetchall()])
-                  cur.execute("select c.relname, i.relname, am.amname from pg_index i join pg_class c on c.oid=i.indrelid join pg_class i on i.oid=i.indexrelid join pg_am am on am.oid=i.relam where c.relname='document_chunks' order by i.relname")
+                  cur.execute("select c.relname, i.relname, am.amname from pg_index i join pg_class c on c.oid=i.indrelid join pg_class ix on ix.oid=i.indexrelid join pg_am am on am.oid=ix.relam where c.relname='document_chunks' order by ix.relname")
                   print("INDEXES", [tuple(row) for row in cur.fetchall()])
                   cur.execute("select pg_database_size(current_database())")
                   print("DB_BYTES", cur.fetchone()[0])
           PY
+
 
