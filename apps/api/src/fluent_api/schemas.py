@@ -129,6 +129,128 @@ class VocabularyReviewIn(BaseModel):
     grade: Literal[1, 2, 3]
 
 
+class WritingQuickCheckIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=20_000)
+    language: Literal["en-US", "en-GB"] = "en-US"
+
+    @field_validator("text")
+    @classmethod
+    def text_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("text must contain non-whitespace characters")
+        return value
+
+
+class WritingDeepGradeIn(WritingQuickCheckIn):
+    prompt: str = Field(min_length=1, max_length=8_000)
+    standard: Literal["ielts", "cefr"] = "ielts"
+    rubric: Literal["TR", "CC", "LR", "GRA"] = "TR"
+
+    @field_validator("prompt")
+    @classmethod
+    def prompt_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("prompt must contain non-whitespace characters")
+        return value
+
+
+class WritingMatchOut(BaseModel):
+    offset: int = Field(ge=0)
+    length: int = Field(gt=0)
+    message: str
+    short_message: str = ""
+    replacements: list[str] = Field(default_factory=list, max_length=20)
+    context: str = ""
+    rule_id: str
+    rule_description: str = ""
+    rule_type: Literal["spelling", "grammar", "style", "other"]
+    highlight_color: Literal["red", "blue", "purple", "orange"] = "orange"
+
+
+class WritingStatsOut(BaseModel):
+    word_count: int = Field(ge=0)
+    sentence_count: int = Field(ge=0)
+    average_sentence_length: float = Field(ge=0)
+    type_token_ratio: float = Field(ge=0, le=1)
+    cefr_distribution: dict[Literal["A1", "A2", "B1", "B2", "C1", "C2"], float]
+    repeated_words: list[str] = Field(default_factory=list, max_length=100)
+
+
+class ServiceAvailabilityOut(BaseModel):
+    available: bool
+    code: str | None = None
+    message: str | None = None
+
+
+class WritingQuickCheckOut(BaseModel):
+    matches: list[WritingMatchOut] = Field(max_length=200)
+    stats: WritingStatsOut
+    grammar: ServiceAvailabilityOut
+
+
+class WritingCriterionOut(BaseModel):
+    band: float | None = Field(default=None, ge=0, le=9)
+    level: Literal["A1", "A2", "B1", "B2", "C1", "C2"] | None = None
+    explanation_vi: str
+
+
+class WritingScoresOut(BaseModel):
+    TR: WritingCriterionOut
+    CC: WritingCriterionOut
+    LR: WritingCriterionOut
+    GRA: WritingCriterionOut
+
+
+class WritingRevisionOut(BaseModel):
+    original: str
+    explanation_vi: str
+    upgraded: str
+
+
+class WritingGradeOut(BaseModel):
+    scores: WritingScoresOut
+    sentence_revisions: list[WritingRevisionOut] = Field(max_length=100)
+    sample_answer: str
+
+
+class WritingDeepGradeOut(BaseModel):
+    available: bool
+    code: str | None = None
+    message: str | None = None
+    grade: WritingGradeOut | None = None
+
+
+class RagSearchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: str = Field(min_length=1, max_length=800)
+    scope: Literal["lesson_only", "user_docs"]
+    top_k: int = Field(default=8, ge=1, le=10)
+
+
+class VoiceRouteIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    platform: Literal["ios", "android", "windows", "macos", "linux", "unknown"] = "unknown"
+    user_agent: str = Field(default="", max_length=512)
+    available_memory_mb: int | None = Field(default=None, ge=0, le=1_000_000)
+    network_online: bool = True
+    local_requested: bool = False
+    local_opt_in: bool = False
+    local_local_memory_gb: float | None = Field(default=None, ge=0, le=64)
+
+
+class GatewayCapabilityOut(BaseModel):
+    name: str
+    available: bool
+    state: Literal["ready", "unavailable", "unconfigured"]
+
+
+class GatewayReadinessOut(BaseModel):
+    service: Literal["writing", "speech", "voice", "rag"]
+    available: bool
+    capabilities: list[GatewayCapabilityOut]
+
+
 class PlacementResultOut(BaseModel):
     correct: int
     total: int
