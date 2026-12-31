@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: fluent-ai-fastapi-free
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    rootDir: apps/api
+    buildCommand: pip install --no-cache-dir .
+    startCommand: uvicorn fluent_api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: APP_ENV
+        value: production
+      - key: WEB_ORIGIN
+        value: https://ddcc0022.github.io
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_DIRECT_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: "none"
