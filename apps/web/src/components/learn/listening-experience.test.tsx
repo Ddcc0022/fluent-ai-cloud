@@ -12,6 +12,7 @@ vi.mock("next-intl", () => ({
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
 }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, hasConfiguredApi: () => false, authorizedFetch: (...args: unknown[]) => fetchMock(...args) };
@@ -34,7 +35,7 @@ describe("listening studios with no connected learning service", () => {
 
   it("shows a preview without making a network request and keeps an honest player boundary", async () => {
     render(<ListeningLibrary />);
-    expect(screen.getByText(dictionary.vi.lessonsUnavailable)).toBeInTheDocument();
+    expect(await screen.findByText(dictionary.vi.lessonsUnavailable)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
     cleanup();
     render(<ListeningExperience lesson={lesson} />);
