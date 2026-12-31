@@ -1,0 +1,14 @@
+name = "fluent-ai-disposable-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-31"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fluent-free"
+database_id = "8e2abb55-165e-432b-9d93-3a9249cd5b8f"
+
+[vars]
+# Override in the Cloudflare secret store before production; this prototype secret
+# is not reused by the FastAPI deployment or any production credential.
+# JWT_SECRET must be set with `wrangler secret put JWT_SECRET`
+
