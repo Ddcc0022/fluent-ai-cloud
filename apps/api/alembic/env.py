@@ -10,9 +10,9 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 target_metadata = Base.metadata
 
-if not config.get_main_option("sqlalchemy.url"):
-    direct = get_settings().database_direct_url or get_settings().database_url
-    config.set_main_option("sqlalchemy.url", direct.replace("+asyncpg", "+psycopg"))
+settings = get_settings()
+direct = settings.database_direct_url or settings.database_url
+config.set_main_option("sqlalchemy.url", direct.replace("+asyncpg", "+psycopg"))
 
 
 def run_migrations_offline() -> None:
