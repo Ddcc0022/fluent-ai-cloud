@@ -1,29 +1,56 @@
-from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
-import secrets
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from typing import Annotated
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from typing import Annotated
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select, update
+from fastapi.responses import JSONResponse
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from fluent_api.auth import (
-    COOKIE_NAME, authenticate, current_user, issue_refresh, jwt_for, register_user,
-    set_refresh_cookie, token_hash,
+    COOKIE_NAME,
+    access_token_for,
+    authenticate,
+    current_user,
+    issue_refresh,
+    logout_session,
+    register_user,
+    require_same_origin,
+    rotate_refresh,
+    set_refresh_cookie,
 )
 from fluent_api.config import get_settings
 from fluent_api.db import create_engine, create_sessionmaker, db_size_bytes
-from fluent_api.models import RefreshToken, User
+from fluent_api.models import (
+    DocumentChunk,
+    LearningAttempt,
+    PrivacyConsentEvent,
+    RefreshToken,
+    User,
+    UserDocument,
+    UserSrsCard,
+    VietnamesePronunciationSample,
+)
 from fluent_api.placement import active_placement, save_placement_answer
 from fluent_api.placement_bank import QUESTIONS
 from fluent_api.schemas import (
-    LoginIn, PlacementAnswerIn, PlacementAttemptOut, PlacementQuestionOut, PlacementResultOut,
-    RegisterIn, TokenOut, UserOut,
+    LoginIn,
+    PlacementAnswerIn,
+    PlacementAttemptOut,
+    PlacementQuestionOut,
+    PlacementResultOut,
+    PrivacyConsentIn,
+    PrivacyConsentOut,
+    PrivacyDeleteIn,
+    PrivacyDeleteOut,
+    PrivacyStateOut,
+    RegisterIn,
+    TokenOut,
+    UserOut,
 )
-from fluent_api.enums import CEFRLevel
 
 
 def build_app(*, db_url: str | None = None, session_factory: async_sessionmaker[AsyncSession] | None = None) -> FastAPI:
@@ -38,10 +65,21 @@ def build_app(*, db_url: str | None = None, session_factory: async_sessionmaker[
     SessionDep = Annotated[AsyncSession, Depends(session_dep)]
     CurrentUser = Annotated[User, Depends(current_user)]
 
-    async def ensure_account(session: AsyncSession, claims: User) -> User:
+    async def ensure_account(session: AsyncSession, claims: User, *, check_session: bool = True) -> User:
         account = await session.get(User, claims.id)
-        if account is None:
+        session_id = getattr(claims, "_session_id", None)
+        if account is None or not session_id:
             raise HTTPException(status_code=401, detail="User no longer exists")
+        if check_session:
+            active = await session.scalar(
+                select(RefreshToken.id).where(
+                    RefreshToken.user_id == account.id,
+                    RefreshToken.family_id == session_id,
+                    RefreshToken.expires_at > datetime.now(UTC),
+                )
+            )
+            if active is None:
+                raise HTTPException(status_code=401, detail="Access session is not active")
         return account
 
     @asynccontextmanager
@@ -74,7 +112,9 @@ def build_app(*, db_url: str | None = None, session_factory: async_sessionmaker[
         if engine is not None and await db_size_bytes(engine) >= settings.database_max_bytes:
             raise HTTPException(status_code=507, detail="Cloud DB quota reached")
         if session.bind and session.bind.dialect.name == "postgresql":
-            await session.connection()
+            used = await session.scalar(text("SELECT pg_database_size(current_database())"))
+            if int(used or 0) >= settings.database_max_bytes:
+                raise HTTPException(status_code=507, detail="Cloud DB quota reached")
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
@@ -90,64 +130,155 @@ def build_app(*, db_url: str | None = None, session_factory: async_sessionmaker[
     async def register(payload: RegisterIn, response: Response, session: SessionDep) -> TokenOut:
         await ensure_db_capacity(session)
         user = await register_user(session, payload)
-        raw = await issue_refresh(session, user, settings)
+        family_id = str(uuid4())
+        raw = await issue_refresh(session, user, settings, family_id=family_id)
         set_refresh_cookie(response, raw, settings)
-        return TokenOut(access_token=jwt_for(user.id, settings), user=UserOut.model_validate(user))
+        return TokenOut(access_token=access_token_for(user, settings, family_id), user=UserOut.model_validate(user))
 
     @app.post("/api/v1/auth/login", response_model=TokenOut)
     async def login(payload: LoginIn, request: Request, response: Response,
                     session: SessionDep) -> TokenOut:
         user = await authenticate(session, payload)
-        raw = await issue_refresh(session, user, settings)
+        family_id = str(uuid4())
+        raw = await issue_refresh(session, user, settings, family_id=family_id)
         set_refresh_cookie(response, raw, settings)
-        return TokenOut(access_token=jwt_for(user.id, settings), user=UserOut.model_validate(user))
+        return TokenOut(access_token=access_token_for(user, settings, family_id), user=UserOut.model_validate(user))
 
     @app.post("/api/v1/auth/refresh", response_model=TokenOut)
     async def refresh(request: Request, response: Response, session: SessionDep) -> TokenOut:
-        origin = request.headers.get("origin")
-        if origin and origin != settings.web_origin:
-            raise HTTPException(status_code=403, detail="Origin is not allowed")
-        raw = request.cookies.get(COOKIE_NAME)
-        if not raw:
-            raise HTTPException(status_code=401, detail="Missing refresh token")
-        row = await session.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash(raw)).with_for_update())
-        if not row:
-            raise HTTPException(status_code=401, detail="Invalid refresh token")
-        if row.revoked_at is not None:
-            await session.execute(update(RefreshToken).where(RefreshToken.family_id == row.family_id)
-                                  .values(revoked_at=datetime.now(UTC)))
-            await session.commit()
-            raise HTTPException(status_code=401, detail="Refresh token reused")
-        if row.expires_at.replace(tzinfo=UTC) <= datetime.now(UTC):
-            raise HTTPException(status_code=401, detail="Refresh token expired")
-        user = await session.get(User, row.user_id)
-        row.revoked_at = datetime.now(UTC)
-        next_raw = secrets.token_urlsafe(48)
-        next_row = RefreshToken(user_id=row.user_id, token_hash=token_hash(next_raw),
-                                family_id=row.family_id,
-                                expires_at=datetime.now(UTC) + timedelta(days=settings.refresh_token_days))
-        session.add(next_row)
-        await session.flush()
-        row.replaced_by = next_row.id
-        await session.commit()
+        next_raw, user = await rotate_refresh(session, request, settings)
         set_refresh_cookie(response, next_raw, settings)
-        assert user is not None
-        return TokenOut(access_token=jwt_for(user.id, settings), user=UserOut.model_validate(user))
+        family_id = getattr(user, "_refresh_family", None)
+        # rotate_refresh returns the active family in the token carrier below.
+        return TokenOut(access_token=access_token_for(user, settings, family_id), user=UserOut.model_validate(user))
 
     @app.post("/api/v1/auth/logout", status_code=204)
-    async def logout(request: Request, response: Response, session: SessionDep) -> None:
-        raw = request.cookies.get(COOKIE_NAME)
-        if raw:
-            row = await session.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash(raw)))
-            if row and row.revoked_at is None:
-                row.revoked_at = datetime.now(UTC)
-                await session.commit()
+    async def logout(request: Request, response: Response, session: SessionDep,
+                     claims: CurrentUser) -> None:
+        account = await ensure_account(session, claims, check_session=False)
+        session_id = claims._session_id  # type: ignore[attr-defined]
+        await logout_session(session, account.id, session_id, request.cookies.get(COOKIE_NAME))
         response.delete_cookie(COOKIE_NAME, path="/api/v1/auth")
+        response.headers["Cache-Control"] = "no-store"
 
     @app.get("/api/v1/auth/me", response_model=UserOut)
     async def me(claims: CurrentUser, session: SessionDep) -> UserOut:
         user = await ensure_account(session, claims)
         return UserOut.model_validate(user)
+
+    @app.get("/api/v1/privacy/consent", response_model=PrivacyStateOut)
+    async def privacy_state(claims: CurrentUser, session: SessionDep) -> PrivacyStateOut:
+        user = await ensure_account(session, claims)
+        history = (await session.scalars(
+            select(PrivacyConsentEvent).where(PrivacyConsentEvent.user_id == user.id)
+            .order_by(PrivacyConsentEvent.created_at.desc()).limit(100)
+        )).all()
+        return PrivacyStateOut(
+            audio_sample_consent=user.audio_sample_consent,
+            policy_version=user.consent_policy_version,
+            consent_recorded_at=user.consent_recorded_at,
+            history=[PrivacyConsentOut.model_validate(row) for row in history],
+        )
+
+    @app.patch("/api/v1/privacy/consent", response_model=PrivacyConsentOut)
+    async def privacy_consent(payload: PrivacyConsentIn, request: Request,
+                              claims: CurrentUser, session: SessionDep) -> PrivacyConsentOut:
+        require_same_origin(request, settings)
+        await ensure_db_capacity(session)
+        user = await ensure_account(session, claims)
+        now = datetime.now(UTC)
+        user.audio_sample_consent = payload.audio_sample_consent
+        user.consent_policy_version = payload.policy_version
+        user.consent_recorded_at = now
+        event = PrivacyConsentEvent(
+            user_id=user.id, audio_sample_consent=payload.audio_sample_consent,
+            policy_version=payload.policy_version, action="set", created_at=now,
+        )
+        session.add(event)
+        await session.commit()
+        await session.refresh(event)
+        return PrivacyConsentOut.model_validate(event)
+
+    @app.get("/api/v1/privacy/export")
+    async def privacy_export(claims: CurrentUser, session: SessionDep) -> JSONResponse:
+        user = await ensure_account(session, claims)
+        consents = (await session.scalars(
+            select(PrivacyConsentEvent).where(PrivacyConsentEvent.user_id == user.id)
+            .order_by(PrivacyConsentEvent.created_at)
+        )).all()
+        docs = (await session.scalars(
+            select(UserDocument).where(UserDocument.user_id == user.id)
+        )).all()
+        # Whitelist and user-scope every field: never export login secrets or another
+        # account's content.
+        payload = {
+            "schema_version": "fluent-export-v1",
+            "account": UserOut.model_validate(user).model_dump(mode="json"),
+            "owner_records": {
+                "placement_attempts": [
+                    {"status": row.status, "scoring_data": row.scoring_data}
+                    for row in (await session.scalars(
+                        select(LearningAttempt)
+                        .where(LearningAttempt.user_id == user.id)
+                        .order_by(LearningAttempt.created_at)
+                    )).all()
+                ],
+                "srs_cards": [
+                    {"vocab_entry_id": row.vocab_entry_id,
+                     "interval_days": row.interval_days, "repetitions": row.repetitions}
+                    for row in (await session.scalars(
+                        select(UserSrsCard).where(UserSrsCard.user_id == user.id)
+                    )).all()
+                ],
+                "documents": [
+                    {"id": row.id, "filename": row.filename, "object_key": row.object_key,
+                     "mime_type": row.mime_type, "size_bytes": row.size_bytes}
+                    for row in docs
+                ],
+                "document_chunks": [
+                    {"document_id": row.document_id, "ordinal": row.ordinal, "text": row.text}
+                    for row in (await session.scalars(
+                        select(DocumentChunk).where(DocumentChunk.user_id == user.id)
+                        .order_by(DocumentChunk.document_id, DocumentChunk.ordinal).limit(500)
+                    )).all()
+                ],
+                "pronunciation_samples": [
+                    {"target_phoneme": row.target_phoneme, "duration_ms": row.duration_ms,
+                     "status": row.status}
+                    for row in (await session.scalars(
+                        select(VietnamesePronunciationSample)
+                        .where(VietnamesePronunciationSample.user_id == user.id)
+                    )).all()
+                ],
+            },
+            "consent_history": [PrivacyConsentOut.model_validate(row).model_dump(mode="json")
+                                for row in consents],
+        }
+        response = JSONResponse(payload)
+        response.headers["Content-Disposition"] = 'attachment; filename="fluent-account.json"'
+        return response
+
+    @app.delete("/api/v1/privacy/account", response_model=PrivacyDeleteOut)
+    async def privacy_delete(payload: PrivacyDeleteIn, request: Request,
+                             claims: CurrentUser, session: SessionDep) -> PrivacyDeleteOut:
+        require_same_origin(request, settings)
+        user = await ensure_account(session, claims)
+        owner_models = (
+            UserSrsCard, DocumentChunk, UserDocument, LearningAttempt,
+            PrivacyConsentEvent, VietnamesePronunciationSample, RefreshToken,
+        )
+        owned: list[object] = []
+        for model in owner_models:
+            owned.extend((await session.scalars(
+                select(model).where(model.user_id == user.id)
+            )).all())
+        # ORM delete order is deliberate: children before documents/users and works
+        # without foreign-key cascades. Object-store garbage collection is a later RAG task.
+        for row in owned:
+            await session.delete(row)
+        await session.delete(user)
+        await session.commit()
+        return PrivacyDeleteOut(deleted=True, deleted_records=1 + len(owned))
 
     @app.get("/api/v1/placement/current", response_model=PlacementAttemptOut)
     async def placement_current(claims: CurrentUser, session: SessionDep) -> PlacementAttemptOut:

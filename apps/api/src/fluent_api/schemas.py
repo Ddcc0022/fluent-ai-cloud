@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -46,6 +47,7 @@ class UserOut(BaseModel):
     locale: str
     audio_sample_consent: bool
     consent_policy_version: str | None
+    consent_recorded_at: datetime | None
 
 
 class TokenOut(BaseModel):
@@ -71,6 +73,35 @@ class PlacementAnswerIn(BaseModel):
     question_id: str
     choice: int = Field(ge=0, le=3)
     submit: bool = False
+
+
+class PrivacyConsentIn(BaseModel):
+    audio_sample_consent: bool = False
+    policy_version: Literal["privacy-v1"] = "privacy-v1"
+
+
+class PrivacyConsentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    audio_sample_consent: bool
+    policy_version: str
+    action: str
+    created_at: datetime
+
+
+class PrivacyStateOut(BaseModel):
+    audio_sample_consent: bool
+    policy_version: str | None
+    consent_recorded_at: datetime | None
+    history: list[PrivacyConsentOut]
+
+
+class PrivacyDeleteIn(BaseModel):
+    confirmation: Literal["DELETE MY DATA"]
+
+
+class PrivacyDeleteOut(BaseModel):
+    deleted: bool
+    deleted_records: int
 
 
 class PlacementResultOut(BaseModel):
