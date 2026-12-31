@@ -30,11 +30,14 @@
   auth/deployment flow.
 - The free static preview is live at
   https://ddcc0022.github.io/fluent-ai-cloud/ (HTTP 200). Pages workflow
-  [52965213535](https://github.com/Ddcc0022/fluent-ai-cloud/actions/runs/52965213535)
-  deployed from `main`. Review the screenshot at
-  [artifacts/pages-preview-desktop.png](./pages-preview-desktop.png). It was
-  captured with the Playwright CLI after the public URL loaded, not with a
-  Browser Subagent.
+  [52966478547](https://github.com/Ddcc0022/fluent-ai-cloud/actions/runs/52966478547)
+  deployed merged main (latest static build verified). Review the screenshots at
+  [artifacts/pages-preview-desktop.png](./pages-preview-desktop.png) and
+  [artifacts/pages-preview-register.png](./pages-preview-register.png). They were
+  captured with the Playwright CLI after public URLs loaded, not with a Browser
+  Subagent. `/vi/register/` and `/en/login/` returned HTTP 200. With no API
+  base URL configured, the preview shows an explicit missing-backend notice
+  instead of making a false sign-up/login claim.
 
 ## Not yet verified / can't be completed without a cloud connection
 
