@@ -95,6 +95,32 @@ out of the request, out of the repository, and off the learner/developer disk.
 
 ## Adapter and deployment boundary
 
+### Consuming API integration hooks
+
+1. Authenticate the learner and verify existing audio-collection consent before accepting an
+   upload. By default this service stores no recording and starts no collection. The
+   application enforces the consent record and a temporary artifact TTL; this service must not
+   be exposed as an unauthenticated public endpoint. Never pass session/cookies or user
+   attributes to a model worker; an adapter only gets the validated audio, text, aligned words
+   and prealigned reference data needed for that one call.
+2. Resolve the lesson and `segment_id` through the commercial-safe, public-catalog scope.
+   Enforce `commercial_safe=true` and reject `research_only` references before populating
+   `EvaluationAdapters.references`. The service has no catalog query and treats stored words,
+   timing, and F0 as trusted input after the app-facing validation contract passes.
+3. For `/v1/align/lesson`, the batch host must upload the reference file bytes through the
+   multipart route (`reference_audio_asset` remains metadata). After status `aligned`, persist
+   the commercial-safe word grid and reference F0 in the app's versioned record; do not
+   auto-publish an unapproved research source. The service cannot write a DB and no persistent
+   alignment hook is bundled in this release.
+4. For `/v1/evaluate/shadowing`, the consuming API first looks up the stored segment by
+   authenticated lesson scope, then injects a read-only `ReferenceStore`. Persist only the
+   app-approved subset of the scored JSON (attempt version, aggregate and per-word scores,
+   provider/contract metadata) and honor short TTL/audio deletion rules. Optional recordings
+   remain in the host's private cloud object store with signed access; no local copy is kept.
+   An app should use failures to show the explicit "chưa có mẫu chấm sâu" state, not turn an
+   unavailable response into a score. See [`schemas.py`](src/speech_eval/schemas.py),
+   [`app.py`](src/speech_eval/app.py), and the response `contract_version` for the boundary.
+
 `EvaluationAdapters` in [`src/speech_eval/adapters.py`](src/speech_eval/adapters.py) contains the
 injectable protocols; [`evaluation.py`](src/speech_eval/evaluation.py) composes them with the
 pure metrics. An approved **cloud** worker can provide them without putting weights or an

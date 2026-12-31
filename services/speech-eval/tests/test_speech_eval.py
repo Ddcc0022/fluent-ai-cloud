@@ -164,6 +164,26 @@ def test_four_score_formula_clamps_to_documented_bounds() -> None:
     assert 0 <= scores.overall <= 100
 
 
+def test_document_average_retains_word_scores_and_requires_completeness() -> None:
+    words = [
+        WordAssessment.model_validate(SCORING_EXAMPLE["words"][0]).model_copy(
+            update={"score": score}
+        )
+        for score in (80.0, 39.0)
+    ]
+    mean_word_score = (80.0 + 39.0) / 2
+    scores = build_scores(words, intonation=0.0, wpm=120, reference_wpm=120, duration_s=1.0)
+    assert scores.accuracy == pytest.approx(mean_word_score)
+    assert scores.completeness == 50.0
+    assert scores.fluency == pytest.approx(100.0)
+    assert scores.stress == pytest.approx(0.3 * mean_word_score)
+    expected_overall = (
+        0.4 * mean_word_score + 0.25 * 100 + 0.2 * 50 + 0.15 * (0.3 * mean_word_score)
+    )
+    assert scores.overall == pytest.approx(expected_overall)
+    assert 0 <= scores.overall <= 100
+
+
 def test_schema_example_has_word_phoneme_gop_pitch_and_coaching() -> None:
     response = EvaluateShadowingResponse.model_validate(SCORING_EXAMPLE)
     assert response.scores and response.pitch and response.words
@@ -282,7 +302,24 @@ def test_multipart_validation_and_workflow_contract_errors() -> None:
         )
 
 
-def test_validation_before_deep_grading_returns_explicit_503() -> None:
+def test_unavailable_states_preserve_the_validated_response_shape() -> None:
+    with TestClient(create_app()) as client:
+        response = client.post(
+            "/v1/align/lesson/upload",
+            data={
+                "lesson_id": "lesson-1",
+                "segment_id": "segment-1",
+                "reference_text": "Peace",
+                "reference_audio_asset": "cloud://asset",
+            },
+            files=audio(make_wav(frames=800), "audio/wav"),
+        )
+        assert response.status_code == 503
+        payload = AlignLessonResponse.model_validate(response.json())
+        assert payload.status == "unavailable" and payload.alignment == []
+        assert payload.error
+        assert payload.error.code == "audio_processing_unavailable"
+        assert payload.provider.fallback.kind == "explicit_unavailable"
     with TestClient(create_app()) as client:
         response = client.post(
             "/v1/evaluate/shadowing",
@@ -298,6 +335,20 @@ def test_validation_before_deep_grading_returns_explicit_503() -> None:
         assert payload.error and payload.error.code == "audio_processing_unavailable"
         assert payload.pitch is None and payload.words == []
         assert payload.provider.fallback.available is False
+    with TestClient(
+        create_app(adapters=EvaluationAdapters(processor=FakeProcessor(), aligner=FakeAligner()))
+    ) as client:
+        response = client.post(
+            "/v1/evaluate/shadowing",
+            data={
+                "segment_id": "segment-1",
+                "reference_text": "Peace",
+            },
+            files=audio(make_wav(frames=800), "audio/wav"),
+        )
+        assert response.status_code == 503
+        payload = EvaluateShadowingResponse.model_validate(response.json())
+        assert payload.error and payload.error.code == "model_unavailable"
 
 
 def test_health_is_explicit_without_or_with_stub_adapters() -> None:
@@ -349,3 +400,20 @@ def test_injected_adapter_contract_returns_word_and_phoneme_scores_and_dtw() -> 
         assert result.coaching_vi and any("nghe" in tip.lower() for tip in result.coaching_vi)
         assert result.provider.calibration_verified is False
         assert result.provider.fallback.kind == "free_only"
+
+    with TestClient(create_app()) as client:
+        response = client.post(
+            "/v1/align/lesson/upload",
+            data={
+                "lesson_id": "lesson-1",
+                "segment_id": "segment-1",
+                "reference_text": "Peace",
+                "reference_audio_asset": "cloud://asset",
+            },
+            files=audio(make_wav(frames=800), "audio/wav"),
+        )
+        assert response.status_code == 503
+        payload = AlignLessonResponse.model_validate(response.json())
+        assert payload.error and payload.error.code == "audio_processing_unavailable"
+        assert payload.alignment == [] and payload.reference_f0_hz == []
+        assert payload.provider.fallback.kind == "explicit_unavailable"
