@@ -24,6 +24,11 @@ from pgvector.sqlalchemy import Vector
 
 from fluent_api.enums import CEFRLevel, LicenseTier, Skill
 
+# Reuse PostgreSQL-named enum objects across tables so SQLAlchemy creates each once.
+LICENSE_TIER_TYPE = Enum(LicenseTier, name="license_tier")
+CEFR_TYPE = Enum(CEFRLevel, name="cefr_level")
+SKILL_TYPE = Enum(Skill, name="skill")
+
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
@@ -53,9 +58,7 @@ class LicensedMixin:
     source_name: Mapped[str] = mapped_column(String(160), nullable=False)
     source_url: Mapped[str] = mapped_column(Text, nullable=False)
     license: Mapped[str] = mapped_column(String(80), nullable=False)
-    license_tier: Mapped[LicenseTier] = mapped_column(
-        Enum(LicenseTier, name="license_tier"), nullable=False
-    )
+    license_tier: Mapped[LicenseTier] = mapped_column(LICENSE_TIER_TYPE, nullable=False)
     usage_policy: Mapped[str] = mapped_column(String(160), nullable=False)
     commercial_safe: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
@@ -66,9 +69,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     display_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    cefr_level: Mapped[CEFRLevel | None] = mapped_column(
-        Enum(CEFRLevel, name="cefr_level"), nullable=True
-    )
+    cefr_level: Mapped[CEFRLevel | None] = mapped_column(CEFR_TYPE, nullable=True)
     learning_goal: Mapped[str | None] = mapped_column(String(240))
     locale: Mapped[str] = mapped_column(String(2), nullable=False, default="vi")
     audio_sample_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -85,10 +86,8 @@ class Lesson(Base, LicensedMixin):
     __tablename__ = "lessons"
     id: Mapped[str] = mapped_column(UuidType(), primary_key=True, default=lambda: str(uuid4()))
     title: Mapped[str] = mapped_column(String(200), nullable=False)
-    skill: Mapped[Skill] = mapped_column(Enum(Skill, name="skill"), nullable=False)
-    cefr_level: Mapped[CEFRLevel] = mapped_column(
-        Enum(CEFRLevel, name="lesson_cefr_level"), nullable=False
-    )
+    skill: Mapped[Skill] = mapped_column(SKILL_TYPE, nullable=False)
+    cefr_level: Mapped[CEFRLevel] = mapped_column(CEFR_TYPE, nullable=False)
     stream_url: Mapped[str] = mapped_column(Text, nullable=False)
     duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     language: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
@@ -114,9 +113,7 @@ class VocabEntry(Base, LicensedMixin):
     ipa: Mapped[str | None] = mapped_column(String(160))
     definition: Mapped[str] = mapped_column(Text, nullable=False)
     audio_url: Mapped[str | None] = mapped_column(Text)
-    cefr_level: Mapped[CEFRLevel | None] = mapped_column(
-        Enum(CEFRLevel, name="vocab_cefr_level"), nullable=True
-    )
+    cefr_level: Mapped[CEFRLevel | None] = mapped_column(CEFR_TYPE, nullable=True)
     frequency_rank: Mapped[int | None] = mapped_column(Integer)
     __table_args__ = (UniqueConstraint("lemma", "source_name", name="uq_vocab_lemma_source"),)
 
@@ -147,9 +144,7 @@ class UserDocument(Base):
     object_key: Mapped[str] = mapped_column(Text, nullable=False)
     mime_type: Mapped[str] = mapped_column(String(120), nullable=False)
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    license_tier: Mapped[LicenseTier] = mapped_column(
-        Enum(LicenseTier, name="document_license_tier"), nullable=False
-    )
+    license_tier: Mapped[LicenseTier] = mapped_column(LICENSE_TIER_TYPE, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
@@ -169,9 +164,7 @@ class DocumentChunk(Base):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     embedding: Mapped[list[float] | None] = mapped_column(Vector(1024))
     search_vector: Mapped[Any | None] = mapped_column(TSVECTOR, nullable=True)
-    license_tier: Mapped[LicenseTier] = mapped_column(
-        Enum(LicenseTier, name="chunk_license_tier"), nullable=False
-    )
+    license_tier: Mapped[LicenseTier] = mapped_column(LICENSE_TIER_TYPE, nullable=False)
     __table_args__ = (
         UniqueConstraint("document_id", "ordinal", name="uq_chunk_document_ordinal"),
         CheckConstraint("license_tier = 'commercial_safe'", name="ck_public_chunk_commercial"),
