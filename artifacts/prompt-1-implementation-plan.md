@@ -8,7 +8,7 @@ Khởi tạo nền móng cho **Fluent AI** (tên làm việc): nền tảng họ
 
 ### Hiện trạng đã kiểm tra
 
-- `D:\Web English AI\AGENTS.md` đã có bản “$0 Zero-Cost, Zero-Local-Storage…” và đang là ràng buộc ưu tiên. Thư mục mã nguồn chưa được khởi tạo, chưa có Git remote.
+- `D:\Web English AI\AGENTS.md` đã có bản “$0 Zero-Cost, Zero-Local-Storage…” và đang là ràng buộc ưu tiên. Repo cloud là [`Ddcc0022/fluent-ai-cloud`](https://github.com/Ddcc0022/fluent-ai-cloud), riêng tư, nhánh `main`; AGENTS.md và artifact kế hoạch không chứa mã nguồn đã được đưa lên trước khi triển khai.
 - Antigravity Desktop đang mở workspace. Có Node/pnpm/Python/uv, nhưng không có `wrangler`, `modal`, `neonctl`, cloud env fields **được phát hiện** hoặc database đám mây nào được cấp phát. Bản kế hoạch này không đọc/ghi credential nào.
 - Không tìm thấy Docker trên máy, phù hợp với chính sách không dùng Docker cục bộ. Tôi dự định làm việc mã nguồn/CI trên cloud nếu được duyệt và có kết nối repo; không chạy app, database hay test cục bộ thay thế.
 
