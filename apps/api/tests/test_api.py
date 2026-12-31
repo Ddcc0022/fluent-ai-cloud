@@ -31,8 +31,8 @@ async def test_register_login_refresh_and_me():
             await conn.run_sync(Base.metadata.create_all)
     finally:
         DocumentChunk.__table__.c.search_vector.type = original_type
-    app = build_app()
-    app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    app = build_app(session_factory=factory)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         payload = {"email": "Test@example.com", "password": "StrongPassw0rd!", "display_name": "Lan"}
         registered = await client.post("/api/v1/auth/register", json=payload)

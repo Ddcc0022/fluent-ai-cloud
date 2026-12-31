@@ -26,11 +26,10 @@ from fluent_api.schemas import (
 from fluent_api.enums import CEFRLevel
 
 
-def build_app(*, db_url: str | None = None) -> FastAPI:
+def build_app(*, db_url: str | None = None, session_factory: async_sessionmaker[AsyncSession] | None = None) -> FastAPI:
     settings = get_settings() if db_url is None else get_settings().model_copy(update={"database_url": db_url})
-    engine = create_engine(settings)
-    factory = create_sessionmaker(engine)
-    app_state_holder: dict[str, object] = {}
+    engine = None if session_factory is not None else create_engine(settings)
+    factory = session_factory if session_factory is not None else create_sessionmaker(engine)  # type: ignore[arg-type]
 
     async def session_dep(request: Request) -> AsyncIterator[AsyncSession]:
         async with factory() as session:
@@ -48,7 +47,8 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
-        await engine.dispose()
+        if engine is not None:
+            await engine.dispose()
 
     app = FastAPI(title="Fluent AI API", lifespan=lifespan)
     app.state.session_factory = factory
@@ -71,7 +71,7 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
                             headers={"X-Request-ID": request.state.request_id})
 
     async def ensure_db_capacity(session: AsyncSession) -> None:
-        if await db_size_bytes(engine) >= settings.database_max_bytes:
+        if engine is not None and await db_size_bytes(engine) >= settings.database_max_bytes:
             raise HTTPException(status_code=507, detail="Cloud DB quota reached")
         if session.bind and session.bind.dialect.name == "postgresql":
             await session.connection()
