@@ -135,6 +135,13 @@ def register_studio_routes(app, *, session_dep, account_dep, capacity_dep) -> No
             "level": row.cefr_level.value,
         } for row in rows]}
 
+    @router.get("/reading/{lesson_id}/questions")
+    async def reading_questions(lesson_id: str, session: AsyncSession = session_marker) -> list[dict[str, object]]:
+        # Bounded contract endpoint; no questions are fabricated from a lesson title.
+        # The frontend treats an empty list as "no questions ingested" (never success).
+        await safe_lesson(session, lesson_id, "reading")
+        return []
+
     @router.get("/reading/{lesson_id}")
     async def reading_text(lesson_id: str, session: AsyncSession = session_marker) -> dict[str, object]:
         lesson = await safe_lesson(session, lesson_id, "reading")
@@ -175,10 +182,17 @@ def register_studio_routes(app, *, session_dep, account_dep, capacity_dep) -> No
         return {"cards": [_card_out(card, entry) for card, entry in rows]}
 
     @router.get("/vocabulary/{vocab_id}")
-    async def vocabulary_entry(vocab_id: str, session: AsyncSession = session_marker) -> dict[str, object]:
+    async def vocabulary_entry(vocab_id: str, cefr: str = Query(default="current", max_length=16),
+                               session: AsyncSession = session_marker) -> dict[str, object]:
+        if cefr not in {"current", "A1", "A2", "B1", "B2", "C1", "C2"}:
+            raise HTTPException(status_code=422, detail="Invalid CEFR filter")
+        term = vocab_id.strip().lower()
+        if not term or len(term) > 120:
+            raise HTTPException(status_code=422, detail="Invalid vocabulary identifier")
         entry = await session.scalar(select(VocabEntry).where(
-            VocabEntry.id == vocab_id, VocabEntry.license_tier == "commercial_safe", VocabEntry.commercial_safe.is_(True),
-        ))
+            (VocabEntry.id == vocab_id) | (VocabEntry.lemma == term),
+            VocabEntry.license_tier == "commercial_safe", VocabEntry.commercial_safe.is_(True),
+        ).order_by(VocabEntry.frequency_rank.is_(None), VocabEntry.frequency_rank))
         if entry is None:
             raise HTTPException(status_code=404, detail="Commercial-safe vocabulary entry not found")
         audio = entry.audio_url if entry.audio_url and entry.audio_url.startswith(("http://", "https://")) else None
@@ -241,5 +255,21 @@ def register_studio_routes(app, *, session_dep, account_dep, capacity_dep) -> No
         await session.commit()
         await session.refresh(card)
         return _card_out(card, entry)
+
+    # Explicit unavailable contract for the future Prompt 4 video-study source.
+    # No YouTube ID or notes are invented; official IFrame playback and persisted
+    # notes require a lawful source route. The frontend presents 501 as unavailable.
+    app.add_api_route(
+        "/api/v1/video-studies/{video_id}",
+        lambda: {"error": {"code": "not_implemented",
+                            "message": "Video study source is not configured"}},
+        methods=["GET"], status_code=501,
+    )
+    app.add_api_route(
+        "/api/v1/video-studies/{video_id}/notes",
+        lambda: {"error": {"code": "not_implemented",
+                            "message": "Video study source is not configured"}},
+        methods=["POST"], status_code=501,
+    )
 
     app.include_router(router)

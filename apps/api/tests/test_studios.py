@@ -127,8 +127,19 @@ async def test_catalog_routes_are_commercial_safe_and_studio_grade_requires_auth
         reading_out = await client.get(f"/api/v1/reading/{reading_id}", headers=auth)
         assert reading_out.status_code == 200 and reading_out.json()["known_vocab_percent"] is None
         assert reading_out.json()["sections"][0]["paragraphs"][0][0]["text"] == "A"
+        questions = await client.get(f"/api/v1/reading/{reading_id}/questions", headers=auth)
+        assert questions.status_code == 200 and questions.json() == []
+        assert (await client.get("/api/v1/reading/missing/questions", headers=auth)).status_code == 404
+        undisclosed = await client.get("/api/v1/video-studies/unknown", headers=auth)
+        assert undisclosed.status_code == 501
+        assert (await client.post("/api/v1/video-studies/unknown/notes",
+                                  headers={**auth, **ORIGIN}, json={})).status_code == 501
         word = await client.get(f"/api/v1/vocabulary/{entry_id}", headers=auth)
         assert word.status_code == 200 and word.json()["term"] == "peace"
+        by_word = await client.get("/api/v1/vocabulary/Peace", params={"cefr": "current"}, headers=auth)
+        assert by_word.status_code == 200 and by_word.json()["id"] == entry_id
+        assert (await client.get("/api/v1/vocabulary/peace", params={"cefr": "Z9"},
+                                 headers=auth)).status_code == 422
         assert (await client.get(f"/api/v1/vocabulary/{private_id}", headers=auth)).status_code == 404
     finally:
         await client.aclose()

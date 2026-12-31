@@ -69,3 +69,33 @@ jobs:
       - run: pnpm --filter @fluent/web exec tsc --noEmit
       - run: pnpm --filter web exec vitest run
       - run: pnpm --filter @fluent/web run build
+  writing_eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/writing-eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --offline --frozen --group dev
+      - run: uv run --offline pytest tests
+      - run: uv run --offline ruff check src tests
+  data_pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pipelines/data-harvester
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --offline --frozen --group dev
+      - run: uv run --offline pytest tests
+      - run: uv run --offline ruff check .
