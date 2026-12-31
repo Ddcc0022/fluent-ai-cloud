@@ -4,7 +4,7 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-from fluent_api.db import Base
+from fluent_api.models import Base
 from fluent_api.main import build_app
 
 

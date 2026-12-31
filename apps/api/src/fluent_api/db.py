@@ -6,13 +6,12 @@ from fluent_api.config import Settings
 
 def create_engine(settings: Settings) -> AsyncEngine:
     connect_args = {}
+    engine_args: dict[str, object] = {}
     if settings.database_url.startswith("postgresql"):
         connect_args = {"statement_cache_size": 0, "prepared_statement_cache_size": 0}
+        engine_args["pool_size"] = 3
     return create_async_engine(
-        settings.database_url,
-        pool_pre_ping=True,
-        connect_args=connect_args,
-        pool_size=3 if settings.database_url.startswith("postgresql") else 0,
+        settings.database_url, pool_pre_ping=True, connect_args=connect_args, **engine_args
     )
 
 
