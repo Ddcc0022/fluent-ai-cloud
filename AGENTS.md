@@ -1,0 +1,23 @@
+# Project Invariants: $0 Zero-Cost, Zero-Local-Storage & 100%-Data 4-Skill English AI Platform
+
+## Strict $0 & Zero-Local-Storage Architecture
+NEVER require paid domains, paid VPS, paid cloud GPUs, paid AI APIs, or storing databases/datasets/AI models on the user's local machine.
+- **Zero Local Disk Policy**:
+  - Do NOT create local Docker volumes for Postgres/MinIO/LanguageTool or download datasets/weights onto the developer's or end-user's local disk.
+  - All data harvesters and QLoRA trainers MUST run Cloud-to-Cloud (Google Colab Free / Kaggle Free / GitHub Actions Free), streaming via RAM buffers directly into **Hugging Face Hub Datasets (Free Parquet)**, **Google Drive cloud mount**, **Supabase/Neon Free (`pgvector`)**, or **Cloudflare R2 Free (10 GB)**.
+  - End-user browser MUST default to **Cloud-Only Stateless Mode** (NO multi-gigabyte WebGPU model downloads or bulky IndexedDB/OPFS dataset caches stored on the user's device; WebGPU is strictly opt-in fallback with one-click ephemeral cache purge).
+- **Monorepo Layout**:
+  - `/apps/web`: Next.js (App Router, TypeScript strict, Tailwind CSS, Zod, WaveSurfer.js v8, TipTap/CodeMirror, YouTube IFrame Player API, optional opt-in WebLLM / Transformers.js v4.3+ / `@ricky0123/vad-web` / `kokoro-js`) -> **Cloudflare Pages Free** (`*.pages.dev`).
+  - `/apps/api`: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async), Alembic -> **Hugging Face Spaces Free CPU (16 GB RAM)**, connected to **Supabase/Neon Free** (`pgvector` + `pg_trgm`), **Upstash Redis Free** (or DB-backed queue), and **Cloudflare R2 Free (10 GB)**.
+  - `/services/voice`: Pipecat (BSD-2) + Silero VAD + Pipecat Smart Turn v3 + `Qwen3-ASR` / `Nemotron 3.5 ASR 0.6B` / `Faster-Whisper` + `vLLM` OpenAI-compatible (`Qwen3-8B/14B`, `Ministral 3 8B`, `Gemma 4 26B A4B`, `Qwen3.6-35B-A3B`) + `Kokoro-82M` / `Qwen3-TTS 0.6B` + `SmallWebRTCTransport` (Cloudflare Calls TURN 1 TB Free) + `LiveKit` (Apache 2.0) adapter + optional Native S2S (`MiniCPM-o 4.5` / `Kyutai Moshi`) -> self-deployed **Modal Starter Free ($30/mo credit)** container (`scaledown_window=60`, Memory Snapshots).
+  - `/services/speech-eval`: Forced alignment (`Montreal Forced Aligner` cloud container / `Qwen3-ForcedAligner-0.6B` / `WhisperX` / optional `Nyra Forced Aligner`), `Wav2Vec2` GOP/PLLR (`Speechocean762` + Vietnamese learner calibration), `Praat-Parselmouth` F0 pitch + intensity + DTW -> **Modal Starter Free** serverless worker (`scaledown_window=60`).
+  - `/services/rag-ingest`: `IBM Docling` (MIT default) + optional `pdfplumber` / `PyMuPDF 2.0` (NEVER default to `Marker-PDF`) + `BAAI/bge-m3` + `BAAI/bge-reranker-v2-m3` -> **Hugging Face Spaces Free CPU** / **Modal Free** (ephemeral RAM processing, delete temp files immediately).
+  - `/pipelines/data-harvester`: Cloud-to-Cloud Hugging Face `datasets >= 4.0.0` streaming Parquet/JSONL harvesters (NO `.py` dataset scripts, NO `trust_remote_code=True`), DuckDB Common Crawl WARC/`trafilatura` harvester, and 12-corpus Speech harvester pushing directly to **Hugging Face Hub Free Datasets** / cloud storage.
+  - `/pipelines/qlora-trainer`: `Unsloth` core Python library (Apache 2.0 ONLY — NEVER `Unsloth Studio` AGPL-3.0) packaged as **Google Colab Free / Kaggle Free T4** cloud notebooks streaming from and pushing directly to Hugging Face Hub.
+
+## Mandatory Legal, Model, Cost & Security Guardrails
+1. **Zero Cost & Hard Free-Tier Caps**: NEVER use Modal Shared Endpoints (excluded from Modal's $30/mo free credit). Enforce `scaledown_window=60`, hard budget kill-switch at $28/mo, DB <450 MB, R2 <9.5 GB (TTL auto-cleanup on temp uploads).
+2. **Excluded Restricted Models/Tools**: NEVER bundle `Llama 4`, `Mistral Large 4`, `XTTS-v2` (CPML), `Breeze TTS 2`, `TEN VAD`, `Piper` (GPL-3.0 / mixed voice licenses), or `Unsloth Studio` (AGPL-3.0) in public builds.
+3. **3-Tier License Partitioning**: Every record MUST carry `source_name`, `source_url`, `license`, `license_tier` (`commercial_safe` | `verify_commercial` | `research_non_commercial`), `usage_policy`, and `commercial_safe: boolean`. Public web queries MUST default to `commercial_safe=true`. Isolate `verify_commercial` and `research_non_commercial` datasets into separated cloud repos/schemas (`research_only`).
+4. **Hard-Blocked Scraping**: STRICTLY FORBID scraping `Oxford 3000/5000`, `OpenSubtitles`, or downloading YouTube audio/subtitles (ONLY official YouTube IFrame Player API embed is allowed).
+5. **Antigravity 2.0 Discipline**: Always start multi-file tasks with `/plan`, validate payloads with Zod/Pydantic v2, NEVER render raw LLM HTML or call `eval()`, and verify via `pytest`, `vitest`, `tsc --noEmit`, and Browser Subagent.
