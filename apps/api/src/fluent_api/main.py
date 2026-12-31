@@ -7,6 +7,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from httpx import AsyncClient
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -22,8 +23,9 @@ from fluent_api.auth import (
     rotate_refresh,
     set_refresh_cookie,
 )
-from fluent_api.config import get_settings
+from fluent_api.config import Settings, get_settings
 from fluent_api.db import create_engine, create_sessionmaker, db_size_bytes
+from fluent_api.gateway import register_gateway_routes
 from fluent_api.models import (
     DocumentChunk,
     LearningAttempt,
@@ -36,7 +38,6 @@ from fluent_api.models import (
 )
 from fluent_api.placement import active_placement, save_placement_answer
 from fluent_api.placement_bank import QUESTIONS
-from fluent_api.studios import register_studio_routes
 from fluent_api.schemas import (
     LoginIn,
     PlacementAnswerIn,
@@ -52,10 +53,18 @@ from fluent_api.schemas import (
     TokenOut,
     UserOut,
 )
+from fluent_api.studios import register_studio_routes
 
 
-def build_app(*, db_url: str | None = None, session_factory: async_sessionmaker[AsyncSession] | None = None) -> FastAPI:
-    settings = get_settings() if db_url is None else get_settings().model_copy(update={"database_url": db_url})
+def build_app(
+    *,
+    db_url: str | None = None,
+    session_factory: async_sessionmaker[AsyncSession] | None = None,
+    gateway_client: AsyncClient | None = None,
+    settings_override: Settings | None = None,
+) -> FastAPI:
+    base = settings_override or get_settings()
+    settings = base if db_url is None else base.model_copy(update={"database_url": db_url})
     engine = None if session_factory is not None else create_engine(settings)
     factory = session_factory if session_factory is not None else create_sessionmaker(engine)  # type: ignore[arg-type]
 
@@ -86,8 +95,16 @@ def build_app(*, db_url: str | None = None, session_factory: async_sessionmaker[
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
+        if gateway_client is not None:
+            await gateway_client.aclose()
         if engine is not None:
             await engine.dispose()
+
+    if gateway_client is None:
+        gateway_client = AsyncClient(follow_redirects=False)
+
+    async def gateway_client_dep() -> AsyncIterator[AsyncClient]:
+        yield gateway_client
 
     app = FastAPI(title="Fluent AI API", lifespan=lifespan)
     app.state.session_factory = factory
@@ -281,8 +298,42 @@ def build_app(*, db_url: str | None = None, session_factory: async_sessionmaker[
         await session.commit()
         return PrivacyDeleteOut(deleted=True, deleted_records=1 + len(owned))
 
-    async def current_account(claims: CurrentUser, session: SessionDep) -> User:
+    async def current_account(
+        session: SessionDep,
+        claims: Annotated[User, Depends(current_user)],
+    ) -> User:
         return await ensure_account(session, claims)
+
+    gateway_requests: dict[str, list[float]] = {}
+    app.state.rate_keys = gateway_requests
+
+    async def limit_gateway_calls(session: AsyncSession, request: Request, service: str) -> None:
+        # Bounded per-instance limiter keyed by the already verified owner claim.
+        # Durable provider throttling must be injected before paid/heavy services.
+        import hashlib
+        import time
+        del session
+        owner_key = getattr(request.state, "gateway_user_id", None)
+        if not owner_key:
+            raise HTTPException(status_code=401, detail="Owner session required")
+        # The endpoint and helper use the verified account id; a token fingerprint
+        # is never part of this key. Digest output is a fixed 64-char lookup key.
+        user_id = hashlib.sha256((str(owner_key) + ":" + service).encode()).hexdigest()
+        now = time.monotonic()
+        recent = [stamp for stamp in gateway_requests.get(user_id, []) if now - stamp < 60]
+        if len(recent) >= settings.gateway_requests_per_minute:
+            raise HTTPException(status_code=429, detail="Too many service requests")
+        recent.append(now)
+        gateway_requests[user_id] = recent
+
+    register_gateway_routes(
+        app,
+        session_dep=session_dep,
+        account_dep=current_account,
+        limit_dep=limit_gateway_calls,
+        settings=settings,
+        client_dep=gateway_client_dep,
+    )
 
     register_studio_routes(
         app, session_dep=session_dep, account_dep=current_account,
