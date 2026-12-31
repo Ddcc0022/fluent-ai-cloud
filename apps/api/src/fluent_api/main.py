@@ -30,8 +30,9 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
     settings = get_settings() if db_url is None else get_settings().model_copy(update={"database_url": db_url})
     engine = create_engine(settings)
     factory = create_sessionmaker(engine)
+    app_state_holder: dict[str, object] = {}
 
-    async def session_dep() -> AsyncIterator[AsyncSession]:
+    async def session_dep(request: Request) -> AsyncIterator[AsyncSession]:
         async with factory() as session:
             yield session
 
@@ -44,6 +45,7 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
         await engine.dispose()
 
     app = FastAPI(title="Fluent AI API", lifespan=lifespan)
+    app.state.session_factory = factory
     app.add_middleware(CORSMiddleware, allow_origins=[settings.web_origin], allow_credentials=True,
                        allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"])
 

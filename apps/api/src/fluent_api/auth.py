@@ -18,6 +18,11 @@ PH = PasswordHasher()
 COOKIE_NAME = "fluent_refresh"
 
 
+async def get_session(request: Request) -> AsyncSession:
+    return request.app.state.session_factory()  # type: ignore[no-any-return]
+
+
+
 def token_hash(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
@@ -85,7 +90,7 @@ async def authenticate(session: AsyncSession, payload: LoginIn) -> User:
     return user
 
 
-async def current_user(request: Request, session: AsyncSession) -> User:
+async def current_user(request: Request) -> User:
     authorization = request.headers.get("Authorization", "")
     if not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Authentication required")
@@ -93,7 +98,8 @@ async def current_user(request: Request, session: AsyncSession) -> User:
         claims = jwt.decode(authorization[7:], get_settings().jwt_secret, algorithms=["HS256"])
     except jwt.PyJWTError as exc:
         raise HTTPException(status_code=401, detail="Invalid access token") from exc
-    user = await session.get(User, claims["sub"])
+    async with request.app.state.session_factory() as session:
+        user = await session.get(User, claims["sub"])
     if not user:
         raise HTTPException(status_code=401, detail="User no longer exists")
     return user
