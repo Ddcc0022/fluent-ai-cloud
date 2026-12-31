@@ -1,0 +1,52 @@
+name: Expert scaffold dispatch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  devops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: codex/prompt-1-experts }
+      - name: Verify cloud DevOps contract on runner
+        run: |
+          test -f .agents/agents/chuyen-gia-devops.md
+          test -f artifacts/expert-agents-architecture-plan.md
+          test -f .env.cloud-free.example
+          test -f .github/workflows/cloud-checks.yml
+          grep -q 'trigger: glob' .agents/rules/backend-py.md
+          grep -q 'DATABASE_DIRECT_URL' .env.cloud-free.example
+          grep -q 'R2_TEMP_TTL_SECONDS' .env.cloud-free.example
+          git checkout -B expert/devops-scaffold
+          git -c user.name='chuyen-gia-devops' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Record devops scaffold contract verification' --allow-empty
+          git push origin HEAD:expert/devops-scaffold
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: codex/prompt-1-experts }
+      - name: Verify backend scaffold contract on runner
+        run: |
+          test -f .agents/agents/chuyen-gia-backend.md
+          test -f apps/api/alembic/versions/0001_cloud_core.py
+          grep -q 'cloud_quota_guard' apps/api/src/fluent_api/models.py
+          git checkout -B expert/backend-scaffold
+          git -c user.name='chuyen-gia-backend' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Record backend scaffold contract verification' --allow-empty
+          git push origin HEAD:expert/backend-scaffold
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: codex/prompt-1-experts }
+      - name: Verify frontend scaffold contract on runner
+        run: |
+          test -f .agents/agents/chuyen-gia-giao-dien.md
+          test -f apps/web/src/app/[locale]/page.tsx
+          test -f apps/web/public/_headers
+          git checkout -B expert/frontend-scaffold
+          git -c user.name='chuyen-gia-giao-dien' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Record frontend scaffold contract verification' --allow-empty
+          git push origin HEAD:expert/frontend-scaffold
