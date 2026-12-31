@@ -78,15 +78,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-        with:
-          version: "0.9.6"
-          enable-cache: true
-          cache-dependency-glob: "**/uv.lock"
+        with: { version: "0.9.6", enable-cache: false }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: uv sync --offline --frozen --group dev
-      - run: uv run --offline pytest tests
-      - run: uv run --offline ruff check src tests
+      - run: uv sync --frozen --group dev
+      - run: uv run pytest tests
+      - run: uv run ruff check src tests
   data_pipeline:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -96,12 +93,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-        with:
-          version: "0.9.6"
-          enable-cache: true
-          cache-dependency-glob: "**/uv.lock"
+        with: { version: "0.9.6", enable-cache: false }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: uv sync --offline --frozen --extra dev
-      - run: uv run --offline pytest tests
-      - run: uv run --offline ruff check .
+      - run: uv sync --frozen --extra dev
+      - run: uv run pytest tests
+      - run: uv run ruff check .
