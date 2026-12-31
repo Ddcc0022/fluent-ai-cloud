@@ -3,7 +3,7 @@ name: Publish static cloud preview
 on:
   workflow_dispatch:
   push:
-    branches: [codex/prompt-1-cloud]
+    branches: [main]
 
 permissions:
   contents: read
@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   verify:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -23,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
       - run: corepack enable
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @fluent/web exec tsc --noEmit
       - run: pnpm --filter web exec vitest run
       - name: Build static export

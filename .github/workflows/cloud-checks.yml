@@ -65,7 +65,98 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
       - run: corepack enable
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @fluent/web exec tsc --noEmit
       - run: pnpm --filter web exec vitest run
       - run: pnpm --filter @fluent/web run build
+  writing_eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/writing-eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen --group dev
+      - run: uv run pytest tests
+      - run: uv run ruff check src tests
+  qlora_trainer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pipelines/qlora-trainer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen --no-install-project --extra dev
+      - run: uv run --no-sync ruff check src tests examples
+      - run: uv run --no-sync ruff format --check src tests examples
+      - run: uv run --no-sync pytest tests -q
+  data_pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pipelines/data-harvester
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen --extra dev
+      - run: uv run pytest tests
+      - run: uv run ruff check .
+  speech_eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/speech-eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen --group dev
+      - run: uv run pytest tests
+      - run: uv run ruff check src tests
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/voice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen --group dev
+      - run: uv run pytest tests
+      - run: uv run ruff check src tests
+  rag_ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/rag-ingest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen --group dev
+      - run: uv run pytest tests
+      - run: uv run ruff check src tests

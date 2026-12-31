@@ -6,13 +6,14 @@ from typing import Annotated
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import Depends, HTTPException, Response
-from fastapi.security import HTTPBearer, OAuth2PasswordBearer
-from sqlalchemy import select
+from fastapi import Depends, HTTPException, Request, Response
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fluent_api.config import Settings, get_settings
-from fluent_api.models import RefreshToken, User
+from fluent_api.models import PrivacyConsentEvent, RefreshToken, User
 from fluent_api.schemas import LoginIn, RegisterIn
 
 PH = PasswordHasher()
@@ -25,13 +26,98 @@ def token_hash(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def jwt_for(user_id: str, settings: Settings) -> str:
+def jwt_for(user_id: str, settings: Settings, *, session_id: str | None = None) -> str:
     now = datetime.now(UTC)
-    return jwt.encode(
-        {"sub": user_id, "iat": now, "exp": now + timedelta(minutes=settings.access_token_minutes)},
-        settings.jwt_secret,
-        algorithm="HS256",
+    payload = {
+        "sub": user_id, "iat": now,
+        "exp": now + timedelta(minutes=settings.access_token_minutes),
+    }
+    if session_id:
+        payload["sid"] = session_id
+    return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
+
+
+def access_token_for(user: User, settings: Settings, family_id: str) -> str:
+    return jwt_for(user.id, settings, session_id=family_id)
+
+
+def require_same_origin(request: Request, settings: Settings) -> None:
+    origin = request.headers.get("origin")
+    if origin and origin.rstrip("/") != settings.web_origin.rstrip("/"):
+        raise HTTPException(status_code=403, detail="Origin is not allowed")
+
+
+async def rotate_refresh(session: AsyncSession, request: Request, settings: Settings) -> tuple[str, User]:
+    """Atomically consume the opaque session; replay revokes its complete family."""
+    require_same_origin(request, settings)
+    raw = request.cookies.get(COOKIE_NAME)
+    if not raw:
+        raise HTTPException(status_code=401, detail="Missing refresh token")
+    row = await session.scalar(
+        select(RefreshToken).where(RefreshToken.token_hash == token_hash(raw)).with_for_update()
     )
+    if row is None:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    now = datetime.now(UTC)
+    expired = row.expires_at.replace(tzinfo=UTC) <= now
+    if row.revoked_at is not None:
+        now = datetime.now(UTC)
+        await session.execute(
+            update(RefreshToken).where(
+                RefreshToken.family_id == row.family_id,
+                RefreshToken.revoked_at.is_(None),
+            ).values(revoked_at=now)
+        )
+        await session.commit()
+        raise HTTPException(status_code=401, detail="Refresh token reused")
+    if expired:
+        await session.execute(
+            update(RefreshToken).where(
+                RefreshToken.family_id == row.family_id,
+                RefreshToken.revoked_at.is_(None),
+            ).values(revoked_at=now)
+        )
+        await session.commit()
+        raise HTTPException(status_code=401, detail="Refresh token expired")
+    user = await session.get(User, row.user_id)
+    if user is None:
+        raise HTTPException(status_code=401, detail="User no longer exists")
+    family_id = row.family_id
+    next_raw = secrets.token_urlsafe(48)
+    next_row = RefreshToken(
+        user_id=row.user_id, token_hash=token_hash(next_raw), family_id=row.family_id,
+        expires_at=now + timedelta(days=settings.refresh_token_days),
+    )
+    session.add(next_row)
+    row.revoked_at = now
+    await session.flush()
+    row.replaced_by = next_row.id
+    await session.commit()
+    user._refresh_family = family_id
+    return next_raw, user
+
+
+async def logout_session(session: AsyncSession, user_id: str, family_id: str, raw: str | None) -> None:
+    ids = [family_id]
+    if raw:
+        sibling = await session.scalar(
+            select(RefreshToken.family_id).where(RefreshToken.token_hash == token_hash(raw))
+        )
+        if sibling and sibling not in ids:
+            ids.append(sibling)
+    await session.execute(
+        update(RefreshToken).where(
+            RefreshToken.user_id == user_id, RefreshToken.family_id.in_(ids),
+            RefreshToken.revoked_at.is_(None),
+        ).values(revoked_at=datetime.now(UTC))
+    )
+    await session.commit()
+    active_ids = ids
+    for row in (await session.scalars(
+        select(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.family_id.in_(active_ids))
+    )).all():
+        await session.delete(row)
+    await session.commit()
 
 
 def current_settings() -> Settings:
@@ -61,17 +147,24 @@ async def issue_refresh(session: AsyncSession, user: User, settings: Settings,
 
 
 async def register_user(session: AsyncSession, payload: RegisterIn) -> User:
-    if await session.scalar(select(User.id).where(User.email == payload.email)):
-        raise HTTPException(status_code=409, detail="Email already registered")
+    now = datetime.now(UTC)
     user = User(
         email=payload.email, display_name=payload.display_name,
         password_hash=PH.hash(payload.password), locale=payload.locale,
         audio_sample_consent=payload.audio_sample_consent,
-        consent_policy_version="privacy-v1",
-        consent_recorded_at=datetime.now(UTC),
+        consent_policy_version="privacy-v1", consent_recorded_at=now,
     )
     session.add(user)
-    await session.commit()
+    await session.flush()
+    session.add(PrivacyConsentEvent(
+        user_id=user.id, audio_sample_consent=payload.audio_sample_consent,
+        policy_version="privacy-v1", action="register", created_at=now,
+    ))
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Email already registered") from exc
     await session.refresh(user)
     return user
 
@@ -95,7 +188,13 @@ def current_user(access_token: Annotated[str, Depends(oauth2_scheme)]) -> User:
         claims = jwt.decode(access_token, get_settings().jwt_secret, algorithms=["HS256"])
     except jwt.PyJWTError as exc:
         raise HTTPException(status_code=401, detail="Invalid access token") from exc
-    return User(id=claims["sub"], email="", password_hash="", display_name="", locale="vi")
+    if not claims.get("sub") or not claims.get("sid"):
+        raise HTTPException(status_code=401, detail="Invalid access token")
+    user = User(id=claims["sub"], email="", password_hash="", display_name="", locale="vi")
+    # This is only a typed transport carrier. The route reads a session-scoped active
+    # account and checks the sid before using any authorization data.
+    user._session_id = claims["sid"]
+    return user
 
 
 async def authenticated_user(

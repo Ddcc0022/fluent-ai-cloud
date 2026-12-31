@@ -1,0 +1,45 @@
+models:
+  # A license entry is a human-approved allowlist decision, not a download instruction.
+  - model_id: Qwen/Qwen3-8B
+    license: Apache-2.0
+    license_source: https://huggingface.co/Qwen/Qwen3-8B/blob/main/LICENSE
+    revision: 0000000000000000000000000000000000000000
+    status: needs_live_verification
+    approval_required: true
+    license_verified_on: null
+    verified_by: null
+    commercial_safe: true
+    training_eligible: false
+    rams_gb_note: "Model/config metadata only in this harness; free T4 capacity is unmeasured."
+  - model_id: Qwen/Qwen3-14B
+    license: Apache-2.0
+    license_source: https://huggingface.co/Qwen/Qwen3-14B/blob/main/LICENSE
+    revision: 0000000000000000000000000000000000000000
+    status: needs_live_verification
+    approval_required: true
+    license_verified_on: null
+    verified_by: null
+    commercial_safe: true
+    training_eligible: false
+    rams_gb_note: "Model/config metadata only in this harness; 14B free T4 capacity is unmeasured."
+  - model_id: Qwen/Qwen3-8B-Base
+    license: Apache-2.0
+    license_source: https://huggingface.co/Qwen/Qwen3-8B-Base/blob/main/LICENSE
+    revision: 0000000000000000000000000000000000000000
+    status: needs_live_verification
+    approval_required: true
+    license_verified_on: null
+    verified_by: null
+    commercial_safe: true
+    training_eligible: false
+    rams_gb_note: "Model/config metadata only in this harness; free T4 capacity is unmeasured."
+training_defaults:
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  quantization: 4-bit
+  use_gradient_checkpointing: unsloth
+  max_steps: 30
+  eval_steps: 15
+  wall_clock_cap_minutes: 60
+  billable_budget_usd: 0

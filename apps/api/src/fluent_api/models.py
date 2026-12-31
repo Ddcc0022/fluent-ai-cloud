@@ -55,12 +55,22 @@ class UuidType(TypeDecorator[Any]):
 
 
 class LicensedMixin:
+    """All public catalog SQL must pass the tracked class-level predicates."""
     source_name: Mapped[str] = mapped_column(String(160), nullable=False)
     source_url: Mapped[str] = mapped_column(Text, nullable=False)
     license: Mapped[str] = mapped_column(String(80), nullable=False)
-    license_tier: Mapped[LicenseTier] = mapped_column(LICENSE_TIER_TYPE, nullable=False)
+    license_tier: Mapped[LicenseTier] = mapped_column(
+        LICENSE_TIER_TYPE, nullable=False, default=LicenseTier.COMMERCIAL_SAFE,
+    )
     usage_policy: Mapped[str] = mapped_column(String(160), nullable=False)
-    commercial_safe: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    commercial_safe: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+    @classmethod
+    def public_catalog_clause(cls):
+        return (
+            cls.license_tier == LicenseTier.COMMERCIAL_SAFE,
+            cls.commercial_safe.is_(True),
+        )
 
 
 class User(Base):
@@ -121,7 +131,9 @@ class VocabEntry(Base, LicensedMixin):
 class UserSrsCard(Base):
     __tablename__ = "user_srs_cards"
     id: Mapped[str] = mapped_column(UuidType(), primary_key=True, default=lambda: str(uuid4()))
-    user_id: Mapped[str] = mapped_column(UuidType(), ForeignKey("users.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(
+        UuidType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     vocab_entry_id: Mapped[str] = mapped_column(
         UuidType(), ForeignKey("vocab_entries.id"), nullable=False
     )
@@ -138,7 +150,9 @@ class UserSrsCard(Base):
 class UserDocument(Base):
     __tablename__ = "user_documents"
     id: Mapped[str] = mapped_column(UuidType(), primary_key=True, default=lambda: str(uuid4()))
-    user_id: Mapped[str] = mapped_column(UuidType(), ForeignKey("users.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(
+        UuidType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     bucket_prefix: Mapped[str] = mapped_column(String(80), nullable=False, default="prod/")
     object_key: Mapped[str] = mapped_column(Text, nullable=False)
@@ -157,9 +171,11 @@ class DocumentChunk(Base):
     __tablename__ = "document_chunks"
     id: Mapped[str] = mapped_column(UuidType(), primary_key=True, default=lambda: str(uuid4()))
     document_id: Mapped[str] = mapped_column(
-        UuidType(), ForeignKey("user_documents.id"), nullable=False
+        UuidType(), ForeignKey("user_documents.id", ondelete="CASCADE"), nullable=False
     )
-    user_id: Mapped[str] = mapped_column(UuidType(), ForeignKey("users.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(
+        UuidType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
     embedding: Mapped[list[float] | None] = mapped_column(Vector(1024))
@@ -175,7 +191,9 @@ class DocumentChunk(Base):
 class LearningAttempt(Base):
     __tablename__ = "learning_attempts"
     id: Mapped[str] = mapped_column(UuidType(), primary_key=True, default=lambda: str(uuid4()))
-    user_id: Mapped[str] = mapped_column(UuidType(), ForeignKey("users.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(
+        UuidType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     lesson_id: Mapped[str | None] = mapped_column(UuidType(), ForeignKey("lessons.id"))
     kind: Mapped[str] = mapped_column(String(32), nullable=False, default="placement")
     idempotency_key: Mapped[str | None] = mapped_column(String(128))
@@ -192,7 +210,9 @@ class LearningAttempt(Base):
 class VietnamesePronunciationSample(Base):
     __tablename__ = "vietnamese_pronunciation_samples"
     id: Mapped[str] = mapped_column(UuidType(), primary_key=True, default=lambda: str(uuid4()))
-    user_id: Mapped[str] = mapped_column(UuidType(), ForeignKey("users.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(
+        UuidType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     target_phoneme: Mapped[str] = mapped_column(String(16), nullable=False)
     phoneme_enum: Mapped[str] = mapped_column(String(24), nullable=False)
     object_key: Mapped[str] = mapped_column(Text, nullable=False)
@@ -209,17 +229,36 @@ class VietnamesePronunciationSample(Base):
     )
 
 
+class PrivacyConsentEvent(Base):
+    """Append-only consent history; optional audio consent always starts disabled."""
+    __tablename__ = "privacy_consent_events"
+    id: Mapped[str] = mapped_column(UuidType(), primary_key=True, default=lambda: str(uuid4()))
+    user_id: Mapped[str] = mapped_column(
+        UuidType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    audio_sample_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    policy_version: Mapped[str] = mapped_column(String(32), nullable=False, default="privacy-v1")
+    action: Mapped[str] = mapped_column(String(32), nullable=False, default="set")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    __table_args__ = (Index("ix_privacy_consent_owner", "user_id", "created_at"),)
+
+
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
     id: Mapped[str] = mapped_column(UuidType(), primary_key=True, default=lambda: str(uuid4()))
-    user_id: Mapped[str] = mapped_column(UuidType(), ForeignKey("users.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(
+        UuidType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     family_id: Mapped[str] = mapped_column(UuidType(), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    replaced_by: Mapped[str | None] = mapped_column(UuidType())
+    replaced_by: Mapped[str | None] = mapped_column(UuidType(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    __table_args__ = (Index("ix_refresh_tokens_owner_family", "user_id", "family_id"),)
+    __table_args__ = (
+        Index("ix_refresh_tokens_owner_family", "user_id", "family_id"),
+        Index("ix_refresh_tokens_family", "family_id"),
+    )
 
 
 class CloudQuotaGuard(Base):
@@ -233,4 +272,10 @@ class CloudQuotaGuard(Base):
     __table_args__ = (
         UniqueConstraint("provider", "metric", name="uq_quota_guard_metric"),
         CheckConstraint("current_value >= 0", name="ck_quota_non_negative"),
+        CheckConstraint(
+            "(provider = 'database' AND metric = 'bytes' AND threshold_value <= 450000000) "
+            "OR (provider = 'r2' AND metric = 'bytes' AND threshold_value <= 9500000000) "
+            "OR (provider = 'modal' AND metric = 'monthly_usd' AND threshold_value <= 28)",
+            name="ck_quota_free_tier_floor",
+        ),
     )

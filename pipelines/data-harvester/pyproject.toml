@@ -1,0 +1,42 @@
+[project]
+name = "fluent-data-harvester"
+version = "0.1.0"
+description = "Cloud-only streaming curriculum and AI corpus harvesters"
+requires-python = ">=3.12"
+dependencies = [
+  "datasets>=4.0.0",
+  "httpx>=0.28.0",
+  "pydantic>=2.10.0",
+  "pyarrow>=18.0.0",
+  "PyYAML>=6.0.2",
+  "typer>=0.15.0",
+]
+
+[project.optional-dependencies]
+cloud = [
+  "boto3>=1.35.0",
+  "duckdb>=1.2.0",
+  "huggingface-hub>=0.30.0",
+  "psycopg[binary]>=3.2.0",
+  "trafilatura>=2.0.0",
+]
+dev = [
+  "pytest>=8.3.0",
+  "ruff>=0.8.0",
+]
+
+[project.scripts]
+fluent-curriculum = "curriculum.cli:main"
+fluent-ai-corpus = "ai_corpus.cli:main"
+
+[tool.pytest.ini_options]
+addopts = "-q"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

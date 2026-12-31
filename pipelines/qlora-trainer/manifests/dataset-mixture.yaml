@@ -1,0 +1,64 @@
+classification: synthetic_unverified_reference
+# Placeholders only. Replace with a reviewed, pinned and verified cloud manifest before training.
+# Never use this manifest to make a license or provenance claim in production.
+recipes:
+  - name: conversation
+    share: 0.40
+    dataset_id: cloud://reviewed-sft/conversation
+    revision: 0000000000000000000000000000000000000000
+    split: train
+    source_name: "replace:multi-turn conversations"
+    source_url: https://example.invalid/conversation-provenance
+    license: "replace:verified-license"
+    license_tier: verify_commercial
+    usage_policy: "internal_review_only"
+    commercial_safe: false
+    rights_verified: false
+  - name: grammar_writing
+    share: 0.25
+    dataset_id: cloud://reviewed-sft/grammar-writing
+    revision: 0000000000000000000000000000000000000000
+    split: train
+    source_name: "replace:grammar and writing"
+    source_url: https://example.invalid/writing-provenance
+    license: "replace:verified-license"
+    license_tier: verify_commercial
+    usage_policy: "internal_review_only"
+    commercial_safe: false
+    rights_verified: false
+  - name: socratic
+    share: 0.20
+    dataset_id: cloud://reviewed-sft/socratic
+    revision: 0000000000000000000000000000000000000000
+    split: train
+    source_name: "replace:Socratic pedagogy"
+    source_url: https://example.invalid/socratic-provenance
+    license: "replace:verified-license"
+    license_tier: verify_commercial
+    usage_policy: "internal_review_only"
+    commercial_safe: false
+    rights_verified: false
+  - name: tools_rubric
+    share: 0.15
+    dataset_id: cloud://reviewed-sft/tools-rubric
+    revision: 0000000000000000000000000000000000000000
+    split: train
+    source_name: "replace:RAG tools and IELTS rubric"
+    source_url: https://example.invalid/tools-provenance
+    license: "replace:verified-license"
+    license_tier: verify_commercial
+    usage_policy: "internal_review_only"
+    commercial_safe: false
+    rights_verified: false
+evaluation:
+  held_out_manifest: cloud://reviewed-evals/held-out-v1.json
+  forgetting_baseline_manifest: cloud://reviewed-evals/general-baseline-v1.json
+  require_disjoint_hashes: true
+  require_license_verified_before_resolving: true
+  source_name: "replace:held-out evaluation source"
+  source_url: https://example.invalid/eval-provenance
+  license: "replace:verified-license"
+  license_tier: verify_commercial
+  usage_policy: "internal_review_only"
+  commercial_safe: false
+  rights_verified: false

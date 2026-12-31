@@ -1,0 +1,66 @@
+{
+  "classification": "synthetic_unverified_reference",
+  "note": "Self-authored unit test rows only. Not a licensed training corpus.",
+  "records": [
+    {
+      "id": "synthetic-sft-socratic-1",
+      "split": "train",
+      "source_name": "SELF_AUTHORED_SYNTHETIC",
+      "source_url": "https://example.invalid/synthetic-fixture-1",
+      "license": "CC0-1.0",
+      "license_tier": "commercial_safe",
+      "usage_policy": "synthetic_unit_test_only",
+      "commercial_safe": true,
+      "rights_verified": false,
+      "messages": [
+        {"role": "user", "content": "What is a useful first step in a listening exercise?"},
+        {"role": "assistant", "content": "Name one prediction you can make before pressing play."}
+      ]
+    },
+    {
+      "id": "synthetic-sft-socratic-2",
+      "split": "train",
+      "source_name": "SELF_AUTHORED_SYNTHETIC",
+      "source_url": "https://example.invalid/synthetic-fixture-2",
+      "license": "CC0-1.0",
+      "license_tier": "commercial_safe",
+      "usage_policy": "synthetic_unit_test_only",
+      "commercial_safe": true,
+      "rights_verified": false,
+      "messages": [
+        {"role": "user", "content": "Can you quiz me on the word 'evidence'?"},
+        {"role": "assistant", "content": "Use it in one sentence. What claim would your sentence support?"}
+      ]
+    },
+    {
+      "id": "synthetic-eval-held-out-1",
+      "split": "eval",
+      "source_name": "SELF_AUTHORED_SYNTHETIC",
+      "source_url": "https://example.invalid/synthetic-fixture-3",
+      "license": "CC0-1.0",
+      "license_tier": "commercial_safe",
+      "usage_policy": "synthetic_unit_test_only",
+      "commercial_safe": true,
+      "rights_verified": false,
+      "messages": [
+        {"role": "user", "content": "Give me a hint to describe a familiar place."},
+        {"role": "assistant", "content": "Start with two details only: one sound and one smell."}
+      ]
+    },
+    {
+      "id": "synthetic-eval-held-out-2",
+      "split": "eval",
+      "source_name": "SELF_AUTHORED_SYNTHETIC",
+      "source_url": "https://example.invalid/synthetic-fixture-4",
+      "license": "CC0-1.0",
+      "license_tier": "commercial_safe",
+      "usage_policy": "synthetic_unit_test_only",
+      "commercial_safe": true,
+      "rights_verified": false,
+      "messages": [
+        {"role": "user", "content": "What does 'in contrast' signal?"},
+        {"role": "assistant", "content": "It connects a difference between two ideas."}
+      ]
+    }
+  ]
+}

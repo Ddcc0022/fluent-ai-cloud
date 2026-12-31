@@ -1,0 +1,275 @@
+"""Prompt 4 read-only studio APIs and owner-scoped SRS writes.
+
+Only public, commercial-safe catalog queries live here. No research schema exists
+on this router, and no audio or word data is fetched or cached by the server.
+"""
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from fluent_api.auth import require_same_origin
+from fluent_api.config import get_settings
+from fluent_api.dictation import grade_dictation
+from fluent_api.enums import CEFRLevel
+from fluent_api.models import Lesson, LessonSegment, User, UserSrsCard, VocabEntry
+from fluent_api.schemas import (
+    DictationGradeIn,
+    DictationGradeOut,
+    VocabularyCardCreateIn,
+    VocabularyReviewIn,
+)
+
+
+def _card_out(card: UserSrsCard, entry: VocabEntry) -> dict[str, object]:
+    now = datetime.now(UTC)
+    due_at = card.next_review_at.replace(tzinfo=UTC) if card.next_review_at.tzinfo is None else card.next_review_at
+    return {
+        "id": card.id,
+        "due": due_at <= now,
+        "reviews": card.repetitions,
+        "entry": {
+            "id": entry.id, "term": entry.lemma, "phonetic": entry.ipa or "",
+            "meaning": entry.definition, "examples": [], "synonyms": [],
+            "audio_url": entry.audio_url if entry.audio_url and entry.audio_url.startswith(("http://", "https://")) else None,
+        },
+    }
+
+
+def register_studio_routes(app, *, session_dep, account_dep, capacity_dep) -> None:
+    router = APIRouter(prefix="/api/v1", tags=["studios"])
+    # Build the dependency markers per build_app call so test apps do not reuse
+    # the module-level app dependency cache.
+    session_marker = Depends(session_dep)
+    account_marker = Depends(account_dep)
+
+
+    async def safe_lesson(session: AsyncSession, lesson_id: str, skill: str | None = None) -> Lesson:
+        lesson = await session.scalar(
+            select(Lesson).where(
+                Lesson.id == lesson_id, *Lesson.public_catalog_clause(),
+                *([Lesson.skill == skill] if skill is not None else []),
+            )
+        )
+        if lesson is None:
+            raise HTTPException(status_code=404, detail="Commercial-safe lesson not found")
+        return lesson
+
+    async def segments_for(session: AsyncSession, lesson_id: str) -> list[LessonSegment]:
+        return list((await session.scalars(
+            select(LessonSegment).where(LessonSegment.lesson_id == lesson_id)
+            .order_by(LessonSegment.start_ms, LessonSegment.end_ms).limit(350)
+        )).all())
+
+    @router.get("/lessons")
+    async def lesson_list(session: AsyncSession = session_marker, skill: str = Query(default="listening", pattern=r"^[a-z]{1,16}$"),
+                          cefr: CEFRLevel | None = None, commercial_safe: bool = True,
+                          limit: int = Query(default=50, ge=1, le=100)) -> dict[str, object]:
+        if not commercial_safe:
+            raise HTTPException(status_code=403, detail="Research-only catalog is not exposed")
+        statement = select(Lesson).where(
+            *Lesson.public_catalog_clause(), Lesson.skill == skill,
+        )
+        if cefr is not None:
+            statement = statement.where(Lesson.cefr_level == cefr)
+        rows = (await session.scalars(statement.order_by(Lesson.created_at.desc(), Lesson.id).limit(limit))).all()
+        return {"items": [{
+            "id": row.id, "title": row.title, "level": row.cefr_level.value,
+            "audio_url": row.stream_url,
+        } for row in rows if row.stream_url.startswith(("https://", "http://"))]}
+
+    @router.get("/lessons/{lesson_id}")
+    async def listening_lesson(lesson_id: str, session: AsyncSession = session_marker) -> dict[str, object]:
+        lesson = await safe_lesson(session, lesson_id, "listening")
+        segments = await segments_for(session, lesson.id)
+        if not lesson.stream_url.startswith(("https://", "http://")) or not segments:
+            raise HTTPException(status_code=404, detail="Playable lesson not found")
+        return {
+            "id": lesson.id, "title": lesson.title, "level": lesson.cefr_level.value,
+            "audio_url": lesson.stream_url, "source_name": lesson.source_name,
+            "segments": [{
+                "id": row.id, "start_ms": row.start_ms, "end_ms": row.end_ms,
+                "transcript": row.transcript,
+            } for row in segments],
+        }
+
+    @router.post("/dictation/grade", response_model=DictationGradeOut)
+    async def dictation_grade(payload: DictationGradeIn, session: AsyncSession = session_marker,
+                              account: User = account_marker) -> DictationGradeOut:
+        # Authenticated owner is required; this prevents unauthenticated CPU/JSON abuse.
+        lesson = await safe_lesson(session, payload.lesson_id, "listening")
+        segment = await session.scalar(
+            select(LessonSegment).where(
+                LessonSegment.id == payload.segment_id, LessonSegment.lesson_id == lesson.id,
+            )
+        )
+        if segment is None:
+            raise HTTPException(status_code=404, detail="Lesson segment not found")
+        result = grade_dictation(segment.transcript, payload.text)
+        return DictationGradeOut(
+            score=result.score,
+            difference=[{"value": part.value, "kind": part.kind} for part in result.difference],
+            feedback=result.feedback,
+        )
+
+    @router.get("/reading")
+    async def reading_list(
+        session: AsyncSession = session_marker, topic: str = Query(default="", max_length=120),
+        cefr: CEFRLevel | None = None, commercial_safe: bool = True,
+        limit: int = Query(default=50, ge=1, le=100),
+    ) -> dict[str, object]:
+        if not commercial_safe:
+            raise HTTPException(status_code=403, detail="Research-only catalog is not exposed")
+        statement = select(Lesson).where(
+            *Lesson.public_catalog_clause(), Lesson.skill == "reading",
+        )
+        if cefr is not None:
+            statement = statement.where(Lesson.cefr_level == cefr)
+        if topic.strip():
+            escaped = topic.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            statement = statement.where(Lesson.title.ilike(f"%{escaped}%", escape="\\"))
+        rows = (await session.scalars(statement.order_by(Lesson.created_at.desc(), Lesson.id).limit(limit))).all()
+        return {"items": [{
+            "id": row.id, "title": row.title, "topic": row.title[:120],
+            "level": row.cefr_level.value,
+        } for row in rows]}
+
+    @router.get("/reading/{lesson_id}/questions")
+    async def reading_questions(lesson_id: str, session: AsyncSession = session_marker) -> list[dict[str, object]]:
+        # Bounded contract endpoint; no questions are fabricated from a lesson title.
+        # The frontend treats an empty list as "no questions ingested" (never success).
+        await safe_lesson(session, lesson_id, "reading")
+        return []
+
+    @router.get("/reading/{lesson_id}")
+    async def reading_text(lesson_id: str, session: AsyncSession = session_marker) -> dict[str, object]:
+        lesson = await safe_lesson(session, lesson_id, "reading")
+        segments = await segments_for(session, lesson.id)
+        if not segments:
+            raise HTTPException(status_code=404, detail="Reading text not found")
+        sections = []
+        for segment_index, segment in enumerate(segments):
+            paragraphs = []
+            span_index = 0
+            for paragraph in segment.transcript.split("\n"):
+                if not paragraph.strip():
+                    continue
+                words = paragraph.split()
+                if not words:
+                    continue
+                spans = [{"id": f"s{segment_index}-p{len(paragraphs)}-w{span_index + n}", "text": word[:120]}
+                         for n, word in enumerate(words[:500])]
+                paragraphs.append(spans)
+            if paragraphs:
+                sections.append({"paragraphs": paragraphs[:80]})
+        return {"id": lesson.id, "title": lesson.title, "level": lesson.cefr_level.value,
+                "topic": lesson.title[:120], "sections": sections[:12],
+                "known_vocab_percent": None}
+
+    @router.get("/vocabulary/cards")
+    async def vocabulary_cards(
+        session: AsyncSession = session_marker, account: User = account_marker, due: bool = True,
+        limit: int = Query(default=100, ge=1, le=1000),
+    ) -> dict[str, object]:
+        statement = select(UserSrsCard, VocabEntry).join(
+            VocabEntry, UserSrsCard.vocab_entry_id == VocabEntry.id, isouter=True,
+        ).where(UserSrsCard.user_id == account.id, VocabEntry.license_tier == "commercial_safe",
+                VocabEntry.commercial_safe.is_(True))
+        if due:
+            statement = statement.where(UserSrsCard.next_review_at <= datetime.now(UTC))
+        rows = (await session.execute(statement.order_by(UserSrsCard.next_review_at).limit(limit))).all()
+        return {"cards": [_card_out(card, entry) for card, entry in rows]}
+
+    @router.get("/vocabulary/{vocab_id}")
+    async def vocabulary_entry(vocab_id: str, cefr: str = Query(default="current", max_length=16),
+                               session: AsyncSession = session_marker) -> dict[str, object]:
+        if cefr not in {"current", "A1", "A2", "B1", "B2", "C1", "C2"}:
+            raise HTTPException(status_code=422, detail="Invalid CEFR filter")
+        term = vocab_id.strip().lower()
+        if not term or len(term) > 120:
+            raise HTTPException(status_code=422, detail="Invalid vocabulary identifier")
+        entry = await session.scalar(select(VocabEntry).where(
+            (VocabEntry.id == vocab_id) | (VocabEntry.lemma == term),
+            VocabEntry.license_tier == "commercial_safe", VocabEntry.commercial_safe.is_(True),
+        ).order_by(VocabEntry.frequency_rank.is_(None), VocabEntry.frequency_rank))
+        if entry is None:
+            raise HTTPException(status_code=404, detail="Commercial-safe vocabulary entry not found")
+        audio = entry.audio_url if entry.audio_url and entry.audio_url.startswith(("http://", "https://")) else None
+        return {
+            "id": entry.id, "term": entry.lemma, "phonetic": entry.ipa or "",
+            "meaning": entry.definition, "examples": [], "synonyms": [], "audio_url": audio,
+        }
+
+    @router.post("/vocabulary/cards")
+    async def vocabulary_card_create(
+        payload: VocabularyCardCreateIn, request: Request, session: AsyncSession = session_marker,
+        account: User = account_marker,
+    ) -> dict[str, object]:
+        require_same_origin(request, get_settings())
+        await capacity_dep(session)
+        entry = await session.scalar(select(VocabEntry).where(
+            VocabEntry.id == payload.vocab_entry_id, VocabEntry.license_tier == "commercial_safe", VocabEntry.commercial_safe.is_(True),
+        ))
+        if entry is None:
+            raise HTTPException(status_code=404, detail="Commercial-safe vocabulary entry not found")
+        card = await session.scalar(select(UserSrsCard).where(
+            UserSrsCard.user_id == account.id, UserSrsCard.vocab_entry_id == entry.id,
+        ))
+        if card is None:
+            card = UserSrsCard(user_id=account.id, vocab_entry_id=entry.id)
+            session.add(card)
+            await session.commit()
+            await session.refresh(card)
+        return _card_out(card, entry)
+
+    @router.post("/vocabulary/cards/{card_id}/review")
+    async def vocabulary_card_review(
+        card_id: str, payload: VocabularyReviewIn, request: Request, session: AsyncSession = session_marker,
+        account: User = account_marker,
+    ) -> dict[str, object]:
+        require_same_origin(request, get_settings())
+        await capacity_dep(session)
+        row = (await session.execute(
+            select(UserSrsCard, VocabEntry).join(
+                VocabEntry, UserSrsCard.vocab_entry_id == VocabEntry.id, isouter=True,
+            ).where(
+                UserSrsCard.id == card_id, UserSrsCard.user_id == account.id,
+                VocabEntry.license_tier == "commercial_safe", VocabEntry.commercial_safe.is_(True),
+            )
+        )).one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Owner vocabulary card not found")
+        card, entry = row
+        card.repetitions += 1
+        card.interval_days = max(0, card.interval_days)
+        if payload.grade == 1:
+            card.ease_factor = max(1.3, card.ease_factor - 0.20)
+            card.interval_days = 0
+            card.next_review_at = datetime.now(UTC) + timedelta(minutes=10)
+        else:
+            multiplier = 1 if payload.grade == 2 else 1.5
+            card.ease_factor = max(1.3, card.ease_factor + (0.1 if payload.grade == 3 else 0))
+            card.interval_days = max(1, round(max(1, card.interval_days) * card.ease_factor * multiplier))
+            card.next_review_at = datetime.now(UTC) + timedelta(days=card.interval_days)
+        await session.commit()
+        await session.refresh(card)
+        return _card_out(card, entry)
+
+    # Explicit unavailable contract for the future Prompt 4 video-study source.
+    # No YouTube ID or notes are invented; official IFrame playback and persisted
+    # notes require a lawful source route. The frontend presents 501 as unavailable.
+    app.add_api_route(
+        "/api/v1/video-studies/{video_id}",
+        lambda: {"error": {"code": "not_implemented",
+                            "message": "Video study source is not configured"}},
+        methods=["GET"], status_code=501,
+    )
+    app.add_api_route(
+        "/api/v1/video-studies/{video_id}/notes",
+        lambda: {"error": {"code": "not_implemented",
+                            "message": "Video study source is not configured"}},
+        methods=["POST"], status_code=501,
+    )
+
+    app.include_router(router)

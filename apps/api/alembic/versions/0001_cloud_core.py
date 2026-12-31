@@ -1,9 +1,14 @@
 """Cloud-safe baseline schema: full PostgreSQL migration adds extensions/indexes."""
-from alembic import op
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects import postgresql
-from fluent_api.models import Base, LICENSE_TIER_TYPE, CEFR_TYPE, SKILL_TYPE
-from fluent_api import models  # noqa: F401
+
+from alembic import op
+from fluent_api.alembic_versions import v0001_models as models
+
+Base = models.Base
+LICENSE_TIER_TYPE = models.LICENSE_TIER_TYPE
+CEFR_TYPE = models.CEFR_TYPE
+SKILL_TYPE = models.SKILL_TYPE
 
 revision = "0001_cloud_core"
 down_revision = None
