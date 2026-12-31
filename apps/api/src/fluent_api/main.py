@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from typing import Annotated
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from fluent_api.auth import (
     COOKIE_NAME, authenticate, current_user, issue_refresh, jwt_for, register_user,
