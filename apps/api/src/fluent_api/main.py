@@ -39,6 +39,12 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
     SessionDep = Annotated[AsyncSession, Depends(session_dep)]
     CurrentUser = Annotated[User, Depends(current_user)]
 
+    async def ensure_account(session: AsyncSession, claims: User) -> User:
+        account = await session.get(User, claims.id)
+        if account is None:
+            raise HTTPException(status_code=401, detail="User no longer exists")
+        return account
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
@@ -139,11 +145,13 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
         response.delete_cookie(COOKIE_NAME, path="/api/v1/auth")
 
     @app.get("/api/v1/auth/me", response_model=UserOut)
-    async def me(user: CurrentUser, session: SessionDep) -> UserOut:
+    async def me(claims: CurrentUser, session: SessionDep) -> UserOut:
+        user = await ensure_account(session, claims)
         return UserOut.model_validate(user)
 
     @app.get("/api/v1/placement/current", response_model=PlacementAttemptOut)
-    async def placement_current(user: CurrentUser, session: SessionDep) -> PlacementAttemptOut:
+    async def placement_current(claims: CurrentUser, session: SessionDep) -> PlacementAttemptOut:
+        user = await ensure_account(session, claims)
         attempt = await active_placement(session, user.id)
         answers = (attempt.scoring_data or {}).get("answers", {})
         index = min(len(answers) if isinstance(answers, dict) else 0, len(QUESTIONS) - 1)
@@ -152,8 +160,9 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
                                    position=index + 1, total=len(QUESTIONS))
 
     @app.patch("/api/v1/placement/answers", response_model=PlacementResultOut | dict[str, bool])
-    async def placement_answer(payload: PlacementAnswerIn, user: CurrentUser,
+    async def placement_answer(payload: PlacementAnswerIn, claims: CurrentUser,
                                session: SessionDep):
+        user = await ensure_account(session, claims)
         result = await save_placement_answer(session, user.id, payload.question_id, payload.choice, submit=payload.submit)
         if result is None:
             return {"saved": True}
