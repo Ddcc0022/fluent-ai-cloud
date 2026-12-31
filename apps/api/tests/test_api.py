@@ -8,13 +8,6 @@ from fluent_api.models import Base
 from fluent_api.main import build_app
 
 
-@pytest_asyncio.fixture
-async def db_url(tmp_path):
-    # SQLite is used only as an in-memory-like unit test fake in cloud CI, never as a
-    # PostgreSQL schema/vector integration proof. No network or developer DB.
-    return "sqlite+aiosqlite:///:memory:"
-
-
 @pytest.mark.asyncio
 async def test_healthz():
     app = build_app()
@@ -26,17 +19,17 @@ async def test_healthz():
 
 @pytest.mark.asyncio
 async def test_register_login_refresh_and_me():
+    # Unit-only in-memory fake: no network or developer database. PostgreSQL-only
+    # vectors and any migration checks require the separate cloud database job.
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
     app = build_app()
-    # metadata is sufficient for auth models; full PostgreSQL constraints are tested elsewhere.
-    async with app.router.lifespan_context(app):
-        pass
+    app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         payload = {"email": "Test@example.com", "password": "StrongPassw0rd!", "display_name": "Lan"}
-        # Skips only when the SQLite test database lacks migrated tables (configured in CI).
-        if not await _tables_ready(client):
-            pytest.skip("unit SQLite schema fixture unavailable")
         registered = await client.post("/api/v1/auth/register", json=payload)
-        assert registered.status_code == 201
+        assert registered.status_code == 201, registered.text
         token = registered.json()["access_token"]
         assert registered.json()["user"]["audio_sample_consent"] is False
         me = await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
@@ -46,8 +39,6 @@ async def test_register_login_refresh_and_me():
         assert "fluent_refresh" in client.cookies
         refreshed = await client.post("/api/v1/auth/refresh", headers={"Origin": "http://localhost:3000"})
         assert refreshed.status_code == 200
-
-
-async def _tables_ready(client: AsyncClient) -> bool:
-    response = await client.get("/readyz")
-    return response.status_code == 200
+        reused = await client.post("/api/v1/auth/refresh", headers={"Origin": "http://localhost:3000"})
+        assert reused.status_code == 200
+    await engine.dispose()
