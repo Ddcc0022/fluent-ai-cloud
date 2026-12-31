@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
@@ -45,11 +45,6 @@ jobs:
         with: { version: "0.9.6", enable-cache: false }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - name: Install pgvector into cloud runner
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16-pgvector
-          apt-cache search pgvector
       - name: Run real PostgreSQL migration
         working-directory: apps/api
         env:
