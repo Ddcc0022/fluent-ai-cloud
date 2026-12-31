@@ -1,4 +1,4 @@
-name: Publish static cloud preview
+﻿name: Publish static cloud preview
 
 on:
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
       - name: Build static export
         env:
           NEXT_PUBLIC_BASE_PATH: /fluent-ai-cloud
-          NEXT_PUBLIC_API_BASE_URL: https://fluent-ai-disposable-api.fluent-cloudflare-worker-proto.workers.dev
+          NEXT_PUBLIC_API_BASE_URL: https://fluent-ai-fastapi-free.onrender.com
           GITHUB_ACTIONS: "true"
         run: pnpm --filter @fluent/web run build
       - uses: actions/configure-pages@v5
@@ -45,3 +45,4 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
