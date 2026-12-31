@@ -3,7 +3,7 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 from pgvector.sqlalchemy import Vector
-from fluent_api.db import Base
+from fluent_api.models import Base
 from fluent_api import models  # noqa: F401
 
 revision = "0001_cloud_core"
