@@ -6,8 +6,17 @@ const userSchema = z.object({
 });
 const authSchema = z.object({ access_token: z.string(), user: userSchema });
 
+const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
 let accessToken: string | null = null;
 let pendingRefresh: Promise<string | null> | null = null;
+
+function apiPath(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
+export function hasConfiguredApi(): boolean {
+  return API_BASE.length > 0;
+}
 
 export function setAccess(token: string | null) { accessToken = token; }
 
@@ -20,7 +29,7 @@ export async function refreshSession(): Promise<string | null> {
   if (pendingRefresh) return pendingRefresh;
   pendingRefresh = (async () => {
     try {
-      const response = await fetch("/api/v1/auth/refresh", { method: "POST", credentials: "include" });
+      const response = await fetch(apiPath("/api/v1/auth/refresh"), { method: "POST", credentials: "include" });
       if (!response.ok) { accessToken = null; return null; }
       const parsed = authSchema.safeParse(await response.json());
       if (!parsed.success) { accessToken = null; return null; }
@@ -34,7 +43,7 @@ export async function refreshSession(): Promise<string | null> {
 
 export async function login(email: string, password: string) {
   const body = { email, password };
-  const response = await fetch("/api/v1/auth/login", {
+  const response = await fetch(apiPath("/api/v1/auth/login"), {
     method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
     body: JSON.stringify(body),
   });
@@ -44,7 +53,7 @@ export async function login(email: string, password: string) {
 }
 
 export async function register(values: RegisterRequest) {
-  const response = await fetch("/api/v1/auth/register", {
+  const response = await fetch(apiPath("/api/v1/auth/register"), {
     method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
     body: JSON.stringify(values),
   });
@@ -58,11 +67,11 @@ export async function authorizedFetch(path: string, init: RequestInit = {}) {
   if (!token) throw new Error("Authentication required");
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
-  return fetch(path, { ...init, headers, credentials: "include" });
+  return fetch(apiPath(path), { ...init, headers, credentials: "include" });
 }
 
 export async function logout() {
-  await fetch("/api/v1/auth/logout", { method: "POST", credentials: "include" });
+  await fetch(apiPath("/api/v1/auth/logout"), { method: "POST", credentials: "include" });
   accessToken = null;
 }
 

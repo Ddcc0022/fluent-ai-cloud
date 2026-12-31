@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   images: { unoptimized: true },
   trailingSlash: true,
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || "",
+  env: { NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL ?? "" },
   poweredByHeader: false,
   async headers() {
     if (process.env.NEXT_RUNTIME === "edge" && process.env.GITHUB_ACTIONS) return [];
