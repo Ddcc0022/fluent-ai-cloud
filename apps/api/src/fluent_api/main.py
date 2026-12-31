@@ -5,6 +5,7 @@ import secrets
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from typing import Annotated
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,6 +35,9 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
         async with factory() as session:
             yield session
 
+    SessionDep = Annotated[AsyncSession, Depends(session_dep)]
+    CurrentUser = Annotated[User, Depends(current_user)]
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
@@ -49,15 +53,14 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
         response.headers["Cache-Control"] = "no-store"
-        # Isolation this slice has no /call-local route; avoid COOP/COEP app-wide.
         return response
 
     @app.exception_handler(HTTPException)
-    async def error_envelope(_: Request, exc: HTTPException):  # type: ignore[no-untyped-def]
+    async def error_envelope(request: Request, exc: HTTPException):  # type: ignore[no-untyped-def]
         from fastapi.responses import JSONResponse
         return JSONResponse(status_code=exc.status_code,
                             content={"error": {"code": f"http_{exc.status_code}", "message": str(exc.detail)}},
-                            headers={"X-Request-ID": _.state.request_id})
+                            headers={"X-Request-ID": request.state.request_id})
 
     async def ensure_db_capacity(session: AsyncSession) -> None:
         if await db_size_bytes(engine) >= settings.database_max_bytes:
@@ -70,13 +73,13 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/readyz")
-    async def readyz(session: AsyncSession = Depends(session_dep)) -> dict[str, object]:
+    async def readyz(session: SessionDep) -> dict[str, object]:
         from sqlalchemy import text
         await session.execute(text("SELECT 1"))
         return {"status": "ready", "database": "connected", "cloud_only": True}
 
     @app.post("/api/v1/auth/register", response_model=TokenOut, status_code=201)
-    async def register(payload: RegisterIn, response: Response, session: AsyncSession = Depends(session_dep)) -> TokenOut:
+    async def register(payload: RegisterIn, response: Response, session: SessionDep) -> TokenOut:
         await ensure_db_capacity(session)
         user = await register_user(session, payload)
         raw = await issue_refresh(session, user, settings)
@@ -85,14 +88,14 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
 
     @app.post("/api/v1/auth/login", response_model=TokenOut)
     async def login(payload: LoginIn, request: Request, response: Response,
-                    session: AsyncSession = Depends(session_dep)) -> TokenOut:
+                    session: SessionDep) -> TokenOut:
         user = await authenticate(session, payload)
         raw = await issue_refresh(session, user, settings)
         set_refresh_cookie(response, raw, settings)
         return TokenOut(access_token=jwt_for(user.id, settings), user=UserOut.model_validate(user))
 
     @app.post("/api/v1/auth/refresh", response_model=TokenOut)
-    async def refresh(request: Request, response: Response, session: AsyncSession = Depends(session_dep)) -> TokenOut:
+    async def refresh(request: Request, response: Response, session: SessionDep) -> TokenOut:
         origin = request.headers.get("origin")
         if origin and origin != settings.web_origin:
             raise HTTPException(status_code=403, detail="Origin is not allowed")
@@ -124,7 +127,7 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
         return TokenOut(access_token=jwt_for(user.id, settings), user=UserOut.model_validate(user))
 
     @app.post("/api/v1/auth/logout", status_code=204)
-    async def logout(request: Request, response: Response, session: AsyncSession = Depends(session_dep)) -> None:
+    async def logout(request: Request, response: Response, session: SessionDep) -> None:
         raw = request.cookies.get(COOKIE_NAME)
         if raw:
             row = await session.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash(raw)))
@@ -134,11 +137,11 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
         response.delete_cookie(COOKIE_NAME, path="/api/v1/auth")
 
     @app.get("/api/v1/auth/me", response_model=UserOut)
-    async def me(user: User = Depends(current_user), session: AsyncSession = Depends(session_dep)) -> UserOut:
+    async def me(user: CurrentUser, session: SessionDep) -> UserOut:
         return UserOut.model_validate(user)
 
     @app.get("/api/v1/placement/current", response_model=PlacementAttemptOut)
-    async def placement_current(user: User = Depends(current_user), session: AsyncSession = Depends(session_dep)) -> PlacementAttemptOut:
+    async def placement_current(user: CurrentUser, session: SessionDep) -> PlacementAttemptOut:
         attempt = await active_placement(session, user.id)
         answers = (attempt.scoring_data or {}).get("answers", {})
         index = min(len(answers) if isinstance(answers, dict) else 0, len(QUESTIONS) - 1)
@@ -147,8 +150,8 @@ def build_app(*, db_url: str | None = None) -> FastAPI:
                                    position=index + 1, total=len(QUESTIONS))
 
     @app.patch("/api/v1/placement/answers", response_model=PlacementResultOut | dict[str, bool])
-    async def placement_answer(payload: PlacementAnswerIn, user: User = Depends(current_user),
-                               session: AsyncSession = Depends(session_dep)):
+    async def placement_answer(payload: PlacementAnswerIn, user: CurrentUser,
+                               session: SessionDep):
         result = await save_placement_answer(session, user.id, payload.question_id, payload.choice, submit=payload.submit)
         if result is None:
             return {"saved": True}
