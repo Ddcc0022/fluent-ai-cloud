@@ -4,13 +4,13 @@ import {useTranslations} from "next-intl";
 import {useRouter} from "@/i18n/navigation";
 import {useState} from "react";
 import {useForm} from "react-hook-form";
-import {register, type RegisterRequest} from "@/lib/api";
+import {hasConfiguredApi, register, type RegisterRequest} from "@/lib/api";
 import {registerSchema} from "@/lib/validation";
 
 export default function Register({params}: {params?: {locale?: string}}) {
   const t = useTranslations();
   const router = useRouter();
-  const [error, setError] = useState("");
+  const [error, setError] = useState(hasConfiguredApi() ? "" : "API is not deployed yet / API chưa được triển khai");
   const locale = params?.locale === "en" ? "en" : "vi";
   const {register: field, handleSubmit, formState: {errors, isSubmitting}} = useForm<RegisterRequest>({
     resolver: zodResolver(registerSchema),

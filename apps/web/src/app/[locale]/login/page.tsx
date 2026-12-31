@@ -4,13 +4,13 @@ import {useTranslations} from "next-intl";
 import {useRouter} from "@/i18n/navigation";
 import {useState} from "react";
 import {useForm} from "react-hook-form";
-import {login} from "@/lib/api";
+import {hasConfiguredApi, login} from "@/lib/api";
 import {loginSchema} from "@/lib/validation";
 
 export default function Login() {
   const t = useTranslations();
   const router = useRouter();
-  const [error, setError] = useState("");
+  const [error, setError] = useState(hasConfiguredApi() ? "" : "API is not deployed yet / API chưa được triển khai");
   const {register, handleSubmit, formState: {isSubmitting}} = useForm<{email: string; password: string}>({
     resolver: zodResolver(loginSchema), defaultValues: {email: "", password: ""},
   });
