@@ -104,6 +104,31 @@ class PrivacyDeleteOut(BaseModel):
     deleted_records: int
 
 
+class DictationGradeIn(BaseModel):
+    lesson_id: str = Field(min_length=1, max_length=120)
+    segment_id: str = Field(min_length=1, max_length=120)
+    text: str = Field(max_length=8000)
+
+
+class DictationDiffOut(BaseModel):
+    value: str = Field(max_length=400)
+    kind: Literal["correct", "missing", "extra", "mismatch"]
+
+
+class DictationGradeOut(BaseModel):
+    score: float = Field(ge=0, le=100)
+    difference: list[DictationDiffOut] = Field(max_length=600)
+    feedback: list[str] = Field(max_length=20)
+
+
+class VocabularyCardCreateIn(BaseModel):
+    vocab_entry_id: str = Field(min_length=1, max_length=120)
+
+
+class VocabularyReviewIn(BaseModel):
+    grade: Literal[1, 2, 3]
+
+
 class PlacementResultOut(BaseModel):
     correct: int
     total: int

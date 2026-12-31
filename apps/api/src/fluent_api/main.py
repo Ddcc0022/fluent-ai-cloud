@@ -36,6 +36,7 @@ from fluent_api.models import (
 )
 from fluent_api.placement import active_placement, save_placement_answer
 from fluent_api.placement_bank import QUESTIONS
+from fluent_api.studios import register_studio_routes
 from fluent_api.schemas import (
     LoginIn,
     PlacementAnswerIn,
@@ -279,6 +280,14 @@ def build_app(*, db_url: str | None = None, session_factory: async_sessionmaker[
         await session.delete(user)
         await session.commit()
         return PrivacyDeleteOut(deleted=True, deleted_records=1 + len(owned))
+
+    async def current_account(claims: CurrentUser, session: SessionDep) -> User:
+        return await ensure_account(session, claims)
+
+    register_studio_routes(
+        app, session_dep=session_dep, account_dep=current_account,
+        capacity_dep=ensure_db_capacity,
+    )
 
     @app.get("/api/v1/placement/current", response_model=PlacementAttemptOut)
     async def placement_current(claims: CurrentUser, session: SessionDep) -> PlacementAttemptOut:
