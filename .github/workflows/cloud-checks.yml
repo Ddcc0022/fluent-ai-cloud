@@ -1,0 +1,71 @@
+name: Cloud-only verification
+
+on:
+  pull_request:
+  push:
+    branches: [codex/prompt-1-cloud, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --group dev
+      - run: uv run pytest tests
+      - run: uv run alembic heads
+  postgres_migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: fluent_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d fluent_ci"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Run real PostgreSQL migration
+        working-directory: apps/api
+        env:
+          APP_ENV: test
+          DATABASE_URL: postgresql+asyncpg://ci:ci@127.0.0.1:5432/fluent_ci
+          DATABASE_DIRECT_URL: postgresql+asyncpg://ci:ci@127.0.0.1:5432/fluent_ci
+          JWT_SECRET: ci-only-random-secret-64-characters-minimum-not-production-000000
+        run: |
+          uv sync --group dev
+          uv run alembic upgrade head
+          PGPASSWORD=ci psql -h 127.0.0.1 -U ci -d fluent_ci -c '\dt' -c '\dx' -c "select schemaname, tablename from pg_tables where schemaname in ('public','research_only')"
+          uv run alembic heads
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: corepack enable
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @fluent/web exec tsc --noEmit
+      - run: pnpm --filter web exec vitest run
+      - run: pnpm --filter @fluent/web run build
