@@ -1,0 +1,32 @@
+"use client";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {useTranslations} from "next-intl";
+import {useRouter} from "@/i18n/navigation";
+import {useState} from "react";
+import {useForm} from "react-hook-form";
+import {login} from "@/lib/api";
+import {loginSchema} from "@/lib/validation";
+
+export default function Login() {
+  const t = useTranslations();
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const {register, handleSubmit, formState: {isSubmitting}} = useForm<{email: string; password: string}>({
+    resolver: zodResolver(loginSchema), defaultValues: {email: "", password: ""},
+  });
+  const submit = async (values: {email: string; password: string}) => {
+    try { await login(values.email, values.password); router.push("/placement"); }
+    catch { setError(t("loginFailed")); }
+  };
+  return (
+    <main className="mx-auto max-w-xl px-5 py-12">
+      <form className="card" onSubmit={handleSubmit(submit)}>
+        <h1 className="text-3xl font-extrabold">{t("login")}</h1>
+        <label className="field">{t("email")}<input {...register("email")} type="email" autoComplete="email" /></label>
+        <label className="field">{t("password")}<input {...register("password")} type="password" autoComplete="current-password" /></label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="primary mt-6" disabled={isSubmitting}>{t("login")}</button>
+      </form>
+    </main>
+  );
+}

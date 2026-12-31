@@ -1,0 +1,10 @@
+{
+  "name": "fluent-ai-cloud",
+  "private": true,
+  "packageManager": "pnpm@10.32.1",
+  "scripts": {
+    "test:web": "pnpm --filter @fluent/web exec vitest run",
+    "typecheck:web": "pnpm --filter @fluent/web exec tsc --noEmit",
+    "build:web": "pnpm --filter @fluent/web build"
+  }
+}

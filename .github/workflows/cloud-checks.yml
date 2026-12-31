@@ -1,0 +1,39 @@
+name: Cloud-only verification
+
+on:
+  pull_request:
+  push:
+    branches: [codex/prompt-1-cloud, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --group dev
+      - run: uv run pytest tests
+      - run: uv run alembic heads
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: corepack enable
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @fluent/web exec tsc --noEmit
+      - run: pnpm --filter web exec vitest run
+      - run: pnpm --filter @fluent/web run build
