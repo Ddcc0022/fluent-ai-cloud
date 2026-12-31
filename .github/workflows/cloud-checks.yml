@@ -99,3 +99,48 @@ jobs:
       - run: uv sync --frozen --extra dev
       - run: uv run pytest tests
       - run: uv run ruff check .
+  speech_eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/speech-eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen --group dev
+      - run: uv run pytest tests
+      - run: uv run ruff check src tests
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/voice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen --group dev
+      - run: uv run pytest tests
+      - run: uv run ruff check src tests
+  rag_ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/rag-ingest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.9.6", enable-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen --group dev
+      - run: uv run pytest tests
+      - run: uv run ruff check src tests
