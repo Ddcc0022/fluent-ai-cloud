@@ -241,6 +241,62 @@ async def test_speech_rag_voice_routes_are_auth_bounded_and_map_timeout_to_unava
             "query": "global", "scope": "global_knowledge",
         }, headers={**auth, **ORIGIN})).status_code == 422
         assert (await client.post("/api/v1/rag/search", json=rag, headers={**auth, **ORIGIN})).json()["available"] is False
+        assert (await client.post("/api/v1/rag/search", json={
+            "query": "other", "scope": "user_docs", "top_k": 11,
+        }, headers={**auth, **ORIGIN})).status_code == 422
+        assert (await client.post("/api/v1/rag/search", json={
+            "query": "other", "scope": "user_docs", "owner_id": "not-caller",
+        }, headers={**auth, **ORIGIN})).status_code == 422
+        # Consent is an opt-in property of the account, checked after multipart validation.
+        consent = await client.patch(
+            "/api/v1/privacy/consent", json={"audio_sample_consent": True},
+            headers={**auth, **ORIGIN},
+        )
+        assert consent.status_code == 200
+        evaluated = await client.post(
+            "/api/v1/speech/evaluate", files={
+                "audio": ("clip.wav", b"RIFF" + b"0" * 10, "audio/wav"),
+            }, data=multipart, headers={**auth, **ORIGIN},
+        )
+        assert evaluated.status_code == 200
+        assert evaluated.json()["code"] == "model_unavailable"
+        assert "score" not in evaluated.json()
+        assert (await client.post(
+            "/api/v1/speech/evaluate", files={"audio": ("clip.wav", b"", "audio/wav")},
+            data=multipart, headers={**auth, **ORIGIN},
+        )).json()["code"] == "invalid_audio_size"
+    finally:
+        await client.aclose()
+        await engine.dispose()
+
+
+async def test_rag_owner_is_server_derived_and_cannot_be_supplied_by_a_second_account():
+    seen: list[dict[str, object]] = []
+
+    def upstream(request: Request) -> Response:
+        import json
+        seen.append(json.loads(request.content))
+        return Response(200, json={"available": True, "hits": []})
+
+    engine, _, client, token = await authed_gateway(
+        upstream=upstream, service_urls={"rag": "https://rag-test.internal"},
+    )
+    try:
+        auth = {"Authorization": f"Bearer {token}"}
+        base = {"query": "my document", "scope": "user_docs"}
+        assert (await client.post("/api/v1/rag/search", json={**base, "owner_id": "other"},
+                                  headers={**auth, **ORIGIN})).status_code == 422
+        first = await client.post("/api/v1/rag/search", json=base, headers={**auth, **ORIGIN})
+        assert first.status_code == 200 and first.json() == {"available": True, "hits": []}
+        other_user = {**USER, "email": "other-owner@example.com"}
+        second = await client.post("/api/v1/auth/register", json=other_user, headers=ORIGIN)
+        assert second.status_code == 201
+        second_auth = {"Authorization": f"Bearer {second.json()['access_token']}"}
+        assert (await client.post("/api/v1/rag/search", json={**base, "owner_id": "other"},
+                                  headers={**second_auth, **ORIGIN})).status_code == 422
+        assert (await client.post("/api/v1/rag/search", json=base,
+                                  headers={**second_auth, **ORIGIN})).status_code == 200
+        assert len(seen) == 2 and seen[0]["owner_id"] != seen[1]["owner_id"]
     finally:
         await client.aclose()
         await engine.dispose()

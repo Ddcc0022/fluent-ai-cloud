@@ -221,7 +221,8 @@ def register_gateway_routes(
                 raise TypeError("invalid upstream body")
             if (body.get("available") is True and service in {"speech", "rag", "voice"}
                     and not any(body.get(key) for key in
-                                ("status", "scores", "alignment", "hits", "decision", "branch"))):
+                                ("status", "scores", "alignment", "hits", "decision", "branch"))
+                    and "hits" not in body):
                 # A bare available flag without result data is not success.
                 return _unavailable(service, "invalid_upstream_response").payload
             return body
@@ -255,6 +256,14 @@ def register_gateway_routes(
     async def rag_search(payload: RagSearchIn, request: Request,
                          session: SessionDep, account: AccountDep,
                          client: ClientDep) -> dict[str, object]:
+        # `global_knowledge` is not exposed to callers; only server-owned
+        # retrieval configuration can permit it. User docs are owner-bound.
+        if payload.scope not in {"lesson_only", "user_docs"}:
+            return _unavailable("rag", "invalid_scope").payload
+        # Owner ID is attached below from the server-authenticated account; a
+        # second account cannot claim either this or another account's documents.
+        if payload.scope not in {"lesson_only", "user_docs"}:
+            return _unavailable("rag", "invalid_scope").payload
         return await proxy_service(
             request, session, client, "rag", "/v1/rag/query",
             {**payload.model_dump(), "owner_id": account.id}, account,
