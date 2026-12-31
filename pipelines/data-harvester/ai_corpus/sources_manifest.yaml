@@ -1,0 +1,181 @@
+# Prompt 3 AI corpus manifest. Declarations only; no downloaded datasets.
+version: 1
+no_legacy_dataset_scripts: true
+datasets_min_version: ">=4.0.0"
+shuffle_seed: 42
+shuffle_buffer_size: 10000
+parquet_row_group_rows: 50000
+parquet_compression: zstd
+chatml_jsonl: true
+chunk_tokens: 512
+chunk_overlap_tokens: 64
+rag_embedding_model: BAAI/bge-m3
+rag_embedding_precision: [float16, cpu_float32_fallback]
+blocked: [oxford3000, oxford5000, opensubtitles, youtube_audio, common_crawl_wet]
+groups:
+  commercial_safe:
+    - name: fineweb_edu
+      repo_id: HuggingFaceFW/fineweb-edu
+      input_files:
+        - sample/10BT/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: ODC-By 1.0
+      network: hf
+      skill: rag
+    - name: wikipedia
+      repo_id: wikimedia/wikipedia
+      input_files:
+        - parquet/*
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: CC BY-SA 4.0
+      network: hf
+      skill: rag
+      filter: English and Simple English configurations only
+    - name: stack_exchange_preferences
+      repo_id: HuggingFaceH4/stack-exchange-preferences
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: CC BY-SA 4.0
+      network: hf
+      skill: rag
+    - name: wildchat_1m
+      repo_id: allenai/WildChat-1M
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: ODC-BY 1.0
+      network: hf
+      skill: conversation
+    - name: ultrachat_200k
+      repo_id: HuggingFaceH4/ultrachat_200k
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: MIT
+      network: hf
+      skill: conversation
+    - name: oasst2
+      repo_id: OpenAssistant/oasst2
+      input_files:
+        - "**/*.jsonl.gz"
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: Apache-2.0
+      network: hf
+      skill: conversation
+    - name: mathdial
+      repo_id: eth-nlped/mathdial
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: CC BY 4.0
+      network: hf
+      skill: pedagogy
+    - name: tulu3_mixture
+      repo_id: allenai/tulu-3-sft-mixture
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: mixed — inspect selected subset license and provenance
+      network: hf
+      skill: commerce_clean_subsets_only
+  verify_commercial:
+    - name: cosmopedia
+      repo_id: HuggingFaceTB/cosmopedia
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: mixed — verify sample subset; openstax/khanacademy terms are not inferred
+      network: hf
+      skill: rag
+      status: research_only_until_cleared
+    - name: c4_200m_grammar
+      repo_id: liweili/c4_200m
+      input_files:
+        - "**/*.parquet"
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: verify source terms and filter for learner grammar corrections
+      network: hf
+      skill: writing
+      status: research_only_until_cleared
+    - name: smoltalk
+      repo_id: HuggingFaceTB/smoltalk
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: source-specific — verify
+      network: hf
+      skill: conversation
+      status: research_only_until_cleared
+    - name: openhermes
+      repo_id: teknium/OpenHermes-2.5
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: mixed — verify
+      network: hf
+      skill: conversation
+      status: research_only_until_cleared
+    - name: slimorca
+      repo_id: Open-Orca/SlimOrca
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: source-specific — verify
+      network: hf
+      skill: conversation
+      status: research_only_until_cleared
+    - name: lmsys_chat_1m
+      repo_id: lmsys/lmsys-chat-1m
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: review LMSYS upstream terms, not a mirror
+      network: hf
+      skill: conversation
+      status: research_only_until_cleared
+    - name: coedit
+      repo_id: grammarly/coedit
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: verify
+      network: hf
+      skill: writing
+      status: research_only_until_cleared
+    - name: magpie_1m
+      repo_id: Magpie-Align/Magpie-Llama-3.1-Pro-1M-v0.1
+      input_files:
+        - data/*.parquet
+      revision: PIN_BEFORE_ACTIVATION
+      upstream_license: Llama 3.1 community terms — review
+      network: hf
+      skill: instruction
+      status: research_only_until_cleared
+  audio_and_web_stream_manifests:
+    - name: yodas_3_1
+      repo_id: espnet/yodas3.1
+      revision: PIN_BEFORE_ACTIVATION
+      manifest_only: true
+      audio_manifest_urls: []
+    - name: peoples_speech
+      repo_id: MLCommons/peoples_speech
+      revision: PIN_BEFORE_ACTIVATION
+      manifest_only: true
+      audio_manifest_urls: []
+    - name: libriheavy
+      repo_id: pkufool/libriheavy
+      revision: PIN_BEFORE_ACTIVATION
+      manifest_only: true
+      audio_manifest_urls: []
+    - name: emilia_yodas_cc_by_4
+      repo_id: Amphion/Emilia-Dataset
+      subset: Emilia-YODAS (CC BY 4.0 only)
+      revision: PIN_BEFORE_ACTIVATION
+      manifest_only: true
+      audio_manifest_urls: []
+    - name: common_crawl_warc
+      format: WARC only, query CC-Index via DuckDB and extract with trafilatura
+      warc_index_url: NOT_CONFIGURED
+      blocked_format: WET
+      manifest_only: true
