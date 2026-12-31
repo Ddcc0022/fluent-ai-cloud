@@ -1,73 +1,63 @@
-# Fluent AI — Final Verified Walkthrough (2027-01-01)
+# Fluent AI — Verified Cloud Delivery Update (2027-01-01)
 
-## Live and verified on free cloud
+## Live FastAPI and PostgreSQL (free, Replace D1 for the real API path)
 
-- **Static UI (GitHub Pages, free):** https://ddcc0022.github.io/fluent-ai-cloud/
-  The `main` build includes bilingual `vi`/`en` landing, auth, placement, studios
-  and honesty states for unavailable services. Earlier probes confirmed HTTP 200
-  for `/vi/register/`, `/vi/learn/writing/`, `/vi/learn/shadowing/`, `/vi/workspace/`,
-  `/vi/call/`, `/vi/call-local/` and `/en/learn/writing/`.
-- **Minimal API (Cloudflare Workers Free + D1 SQLite, free):**
-  https://fluent-ai-disposable-api.fluent-cloudflare-worker-proto.workers.dev/healthz
-  → HTTP 200, `database: connected`. Source/config are in `deploy/cloudflare-worker`
-  and the Worker is attached only to the GitHub Pages origin. It supports
-  registration/login, JWT access tokens, PBKDF2-SHA256 password hashes, HttpOnly
-  `SameSite=None; Secure` rotating refresh cookies, `/me` and a fixed A1–C2
-  placement. The JWT is stored in Cloudflare Secret Store; no JWT is in the repo.
-  R2 is **not** enabled (Cloudflare API returned code `10042`; R2 activation has
-  a billing-method step, so it was not turned on).
-- **Real browser check (Playwright CLI fallback, not native Browser Subagent):**
-  On the deployed GitHub Pages register screen, with empty local/session storage:
-  register returned `200`, navigated to `/vi/placement/`, displayed the placement
-  question (three radio choices), selecting “Next” returned `/placement/answers`
-  `200` and `/placement/current` `200` for the second question. Refresh after
-  reload returned `/api/v1/auth/refresh` `200` and `/placement/current` `200` with
-  a cross-origin `fluent_refresh` cookie. Login returned `200` and redirected to
-  placement. The audio consent checkbox was not preselected. A favicon 404 is a
-  non-fatal console error.
+- **FastAPI on Render Free:** https://fluent-ai-fastapi-free.onrender.com
+  (`srv-dcrdp3uc6qcc739rpmhg`, plan **free**, runtime Python). The latest observed
+  deployment is `live`; `/healthz` and `/readyz` returned HTTP 200, the latter with
+  `database: connected`. Render Freeallows no payment method and has 0.1 CPU/
+  512 MB RAM plus sleep after about 15 minutes idle and 50–60 second cold start.
+  It is not a 24/7 SLA.
+- **PostgreSQL/pgvector on temporary Neon:** project `silent-pond-93671198`,
+  branch `br-plain-surf-bsoxet2r`, region `aws-ap-southeast-1`. Created with
+  Neon Claimable without a personal account or card. Expires 2027-01-03
+  22:25:48 UTC (72 h from creation); claim with `neonctl claim accept` if it
+  should be kept. Migration 0001→0002, `vector`, `pg_trgm`, HNSW vector index
+  and GIN full-text index were verified by a GitHub Action; DB was about 8.7 MB.
+  FastAPI `readyz` confirms its asyncpg connection to this temporary DB.
+- **Static UI:** https://ddcc0022.github.io/fluent-ai-cloud/ is still deployed
+  via GitHub Pages. Its latest Pages build sets
+  `NEXT_PUBLIC_API_BASE_URL=https://fluent-ai-fastapi-free.onrender.com`.
+  GitHub Pages build `53051942668` and the previous Pages deploy were green.
+- **Real browser evidence (Playwright CLI, not native Browser Subagent):** on
+  the public Pages register page, a new account was submitted, page navigated
+  to `/vi/placement/`, `GET /placement/current` `200`; a later Playwright
+  check showed three radio choices for the first placement question. Reload
+  sent `POST /api/v1/auth/refresh` `200` and `GET /api/v1/placement/current`
+  `200`; the HttpOnly cookie `fluent_refresh` was saved at domain
+  `fluent-ai-fastapi-free.onrender.com`; localStorage/sessionStorage remained
+  empty. A registration returned `201` on the Render FastAPI. Login after the
+  last JWT rotation was not conclusively observed in the short check.
 
-## Automated cloud CI
+## Security cleanup required
 
-- [Cloud-only verification run 53005314056](https://github.com/Ddcc0022/fluent-ai-cloud/actions/runs/53005314056)
-  on the previous main passed all 9 jobs: `api`, `web`, `postgres_migration`,
-  `data_pipeline`, `writing_eval`, `speech_eval`, `voice`, `rag_ingest`,
-  `qlora_trainer`; migration was real PostgreSQL 16 + pgvector in a disposable
-  GitHub runner. Code and tests are in the repository; no local Docker/DB is
-  used. After PRs #7 (`c7a7bcd`) and #8 (`0f5e78f`), `main` CI and Pages deploy
-  were also observed green.
+- A Render API key was accidentally pasted into chat. **Revoke it** in Render
+  Account Settings after the work is complete; replace the GitHub Actions
+  secret `RENDER_API_KEY` with a new scoped key if it is needed later.
+- While configuring env through Render API, its API response printed Neon
+  connection strings and a generated JWT once in tool output. Do not reuse the
+  printed values; **rotate the Neon role password** before claim/long-term use
+  and rotate/avoid exposing secrets in tool outputs. The FastAPI JWT was later
+  replaced with a newly generated value stored via Render's environment update
+  (the response was discarded), and the service was redeployed.
+- `NEON_DATABASE_URL` / `NEON_DATABASE_URL_DIRECT` remain in GitHub Actions
+  secrets. Temporary Neon env is present in the local temp dir only for
+  handoff; delete it after claim/rotation. No secret is committed to GitHub.
 
-## Not accomplished / not verifiable in this session
+## Existing / still incomplete
 
-- **FastAPI/PostgreSQL production API is not deployed.** The Worker/D1 minimal
-  API is not a replacement for the PostgreSQL `vector(1024)`/`tsvector` schema,
-  Alembic migrations, RLS/role isolation, or the full FastAPI gateway. There are
-  no connected Neon/Supabase credentials or free CPU host. R2 object storage,
-  upload/RAG, and document deletion were not exercised.
-- **No 1,000,000-row AI corpus, 357.7M/360.9M estimated-record extraction, Common
-  Crawl bulk stream, or 12-corpus speech coverage was executed.** The pipeline
-  canary reports zero cloud-committed rows; project source manifests are plans,
-  not measured ingestion. Target 3,000 lessons is not reached/verified.
-- **No model runtime or training:** LanguageTool 6.8, self-hosted vLLM, speech
-  GOP/F0, and voice/WebRTC are contract-only/unavailable; no real transcript,
-  pitch overlay, RAG citation, call session or `<600 ms` latency was measured.
-  QLoRA training/evaluation/export was not run. D1 is SQLite; it cannot provide
-  pgvector.
-- **Native Browser Subagent and server-side E2E were not available.** The
-  end-to-end evidence above is Playwright against live free preview/Worker with
-  clearly scoped minimal auth/placement only. No 24/7 uptime, production legal
-  review, or zero-bill guarantee is claimed.
-
-## Reproduce gates
-
-```powershell
-pnpm install --frozen-lockfile
-pnpm --filter @fluent/web exec tsc --noEmit
-pnpm --filter web exec vitest run
-pnpm --filter @fluent/web run build
-uv run --project apps/api pytest apps/api/tests
-uv run --project apps/api alembic -c apps/api/alembic.ini heads
-```
-
-Run them in cloud CI or a cloud IDE; the final architecture/source plan is at
-`artifacts/prompt-1-through-9-implementation-plan.md`. Full five-skill product
-delivery remains blocked by the external cloud/data/model gates listed above.
+- The earlier minimal Cloudflare Worker + D1 auth/placement API remains live
+  at https://fluent-ai-disposable-api.fluent-cloudflare-worker-proto.workers.dev
+  as a fallback but the static UI now uses FastAPI. Its D1 DB is not the
+  Postgres schema.
+- No R2 buckets were created (Cloudflare `10042` requires enabling R2 with a
+  billing method). Small file storage could use D1 or GitHub Release assets,
+  but uploads/large docs are not verified; use streamed public-domain URLs for
+  open lessons.
+- Prompt 2–3 real cloud ingestion and scale targets (3,000 lessons, 1,000,000
+  records, 357.7M/360.9M estimates, 12 audio sources, Common Crawl) are not
+  reached or verified on PostgreSQL.
+- Prompt 4–9 studio/gateway contracts exist and CI verifies their tests, but
+  speech/writing/voice models, RAG upload, QLoRA training, audio latency <600
+  ms, live 24/7 operation and full Browser Subagent journey remain unverified
+  or unavailable. Do not mark those goals complete.
