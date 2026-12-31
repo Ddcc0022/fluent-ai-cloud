@@ -2,7 +2,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 from fluent_api.config import get_settings
-from fluent_api.db import Base
+from fluent_api.models import Base
 from fluent_api import models  # noqa: F401
 
 config = context.config
