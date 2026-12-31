@@ -7,8 +7,10 @@ const nextConfig: NextConfig = {
   output: "export",
   images: { unoptimized: true },
   trailingSlash: true,
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || "",
   poweredByHeader: false,
   async headers() {
+    if (process.env.NEXT_RUNTIME === "edge" && process.env.GITHUB_ACTIONS) return [];
     return [
       {
         source: "/vi/call-local/:path*",
