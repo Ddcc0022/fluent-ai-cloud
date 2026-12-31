@@ -1,5 +1,6 @@
 from sqlalchemy import inspect, Text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -21,7 +22,7 @@ async def test_healthz():
 async def test_register_login_refresh_and_me():
     # Unit-only in-memory fake: no network or developer database. PostgreSQL-only
     # vectors and any migration checks require the separate cloud database job.
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool)
     # Only for this in-memory unit fake: Postgres still migrates TSVECTOR and VECTOR.
     original_type = DocumentChunk.__table__.c.search_vector.type
     DocumentChunk.__table__.c.search_vector.type = Text()
