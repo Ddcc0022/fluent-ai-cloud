@@ -1,9 +1,10 @@
 # Cloud-only data harvester: Prompt 2 and Prompt 3 scaffold
 
-**Status: scaffold only. Zero real corpus rows have been streamed, stored, or cloud-verified.** The
-Counters and fixture tests below say nothing about the 3,000 curriculum or 1,000,000 AI-corpus
-targets. Fluent AI's source of truth is `AGENTS.md`; the data-specific hard limits are in
-`.agents/rules/data-licensing.md`. No local dataset, audio, model weight, or database is included.
+**Status: scaffold plus a bounded public read-only smoke. No output dataset has been uploaded or
+cloud-verified.** The real-smoke function reads at most 20 rows from an explicitly pinned Parquet
+file. Fixture tests and read-only smoke say nothing about the 3,000 or 1,000,000 targets. Fluent
+AI's source of truth is `AGENTS.md`; the data-specific hard limits are in
+`.agents/rules/data-licensing.md`. No dataset, audio, model weight, or database is included.
 
 ## Entry points
 
@@ -21,6 +22,20 @@ They intentionally do not run a live network harvest: no cloud connection is pro
 upstream revisions and some licenses still need verification. A live job requires binding an
 explicit cloud source iterator, cloud destination adapter, and checkpoint store using the
 contracts here. The CLI is not evidence that the cloud destination or source is configured.
+
+For a read-only smoke, from **this directory**, use a public pinned Parquet file and cap at 20
+or fewer rows. There is no auth token or output upload; the command emits JSON only to stdout:
+
+```shell
+HF_HUB_DISABLE_TELEMETRY=1 uv run python -m ai_corpus.live_job --source fineweb_10bt --limit 2 --commercial-only
+HF_HUB_DISABLE_TELEMETRY=1 uv run python -m ai_corpus.live_job --source ultrachat_sft --limit 2 --commercial-only
+```
+
+On PowerShell set `$env:HF_HUB_DISABLE_TELEMETRY='1'` first. The source, full Git commit, exact
+Parquet file and upstream license are in `ai_corpus/live_allowlist.yaml`; the job checks the
+pinned README card before reading. `rows_emitted` in this report is **a bounded read, not a
+cloud-committed count**, so `cloud_rows_verified` remains 0. The job performs no upload or
+checkpoint persistence, and is not evidence that a destination is configured.
 
 ## What is enforced
 
@@ -87,5 +102,6 @@ uv run --project pipelines/data-harvester pytest pipelines/data-harvester/tests
 uv run --project pipelines/data-harvester ruff check pipelines/data-harvester
 ```
 
-**Verified real data counts: 0.** No throughput, cloud commit, model-embedding index, or dataset
-capacity has been verified. The two large near-term goals remain unmet.
+**Verified cloud-committed data count: 0.** The public read-only smoke is not an upload and does
+not validate throughput, committed cloud objects, model-embedding index, or dataset capacity.
+The two large near-term goals remain unmet.

@@ -21,7 +21,8 @@ BLOCKED_SOURCE_MARKERS = (
     "oxford 5000",
     "opensubtitles",
     "youtube.com/watch",
-    "youtube.com/shorts/youtu.be/",
+    "youtube.com/shorts/",
+    "youtu.be/",
 )
 
 

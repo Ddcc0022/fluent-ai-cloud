@@ -1,0 +1,40 @@
+# Narrow allowlist for the two bounded Prompt 3 cloud checks. No other dataset or file is
+# auto-selected. Upstream revisions were read from the Hub on 2026-12-31 UTC. A real run still
+# pins these revisions and checks the README card's license before reading a stream.
+version: 1
+no_legacy_dataset_scripts: true
+datasets_min_version: ">=4.0.0"
+max_rows: 20
+shuffle_seed: 42
+shuffle_buffer_size: 32
+rows_per_cloud_part: 7
+sources:
+  - id: fineweb_10bt
+    repo_id: HuggingFaceFW/fineweb-edu
+    revision: 87f09149ef4734204d70ed1d046ddc9ca3f2b8f9
+    files:
+      - sample/10BT/000_00000.parquet
+    format: parquet
+    upstream_license: ODC-By 1.0
+    license: ODC-By 1.0; Common Crawl Terms of Use; attribution required
+    source_name: HuggingFaceFW/fineweb-edu
+    source_url: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu/tree/87f09149ef4734204d70ed1d046ddc9ca3f2b8f9/sample/10BT
+    usage_policy: commercial_reuse_with_attribution
+    text_field: text
+    source_id_field: id
+    source_url_field: url
+    purpose: curriculum reading sample; heuristic CEFR, not upstream CEFR
+  - id: ultrachat_sft
+    repo_id: HuggingFaceH4/ultrachat_200k
+    revision: 8049631c405ae6576f93f445c6b8166f76f5505a
+    files:
+      - data/train_sft-00000-of-00003-a3ecf92756993583.parquet
+    format: parquet
+    upstream_license: MIT
+    license: MIT (dataset card; review underlying prompt provenance)
+    source_name: HuggingFaceH4/ultrachat_200k
+    source_url: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k/tree/8049631c405ae6576f93f445c6b8166f76f5505a/data
+    usage_policy: commercial_reuse_with_attribution
+    messages_field: messages
+    purpose: AI corpus conversation sample
+    provenance_review: dataset card states synthetic ChatGPT data and derived UltraChat; no training/indexing until separate review
