@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fluent-qlora-trainer"
+version = "0.1.0"
+description = "Cloud-only training scaffold for a licensed Fluent AI QLoRA adapter"
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2.10,<3",
+]
+
+[project.optional-dependencies]
+# Install explicitly in free Colab/Kaggle. Never install Unsloth Studio.
+cloud = [
+  "datasets>=4.0.0,<6",
+  "huggingface-hub>=0.34,<2",
+  "unsloth>=2025.4.7",
+  "trl>=0.18,<1",
+]
+dev = [
+  "pytest>=8.3,<10",
+  "ruff>=0.9,<1",
+]
+
+[project.scripts]
+fluent-qlora-preflight = "fluent_qlora.cli:preflight_main"
+fluent-qlora-train = "fluent_qlora.cli:train_main"
+fluent-qlora-evaluate = "fluent_qlora.cli:evaluate_main"
+fluent-qlora-export = "fluent_qlora.cli:export_main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fluent_qlora"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
