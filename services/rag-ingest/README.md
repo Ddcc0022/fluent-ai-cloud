@@ -11,8 +11,8 @@ Cloudflare R2, Docling, LanguageTool, an embedding/reranker model, or a cloud pr
 the existing Python environment on the development host:
 
 ```powershell
-uv run --project apps/api pytest services/rag-ingest/tests -o asyncio_default_fixture_loop_scope=function
-uv run --project apps/api ruff check services/rag-ingest
+uv run --project services/rag-ingest --group dev pytest services/rag-ingest/tests -q
+uv run --project services/rag-ingest --group dev ruff check services/rag-ingest
 ```
 
 The package has its own `src/rag_ingest` boundary. The `/readyz` endpoint says `unconfigured` until
