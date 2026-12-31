@@ -1,63 +1,43 @@
-# Fluent AI — Verified Cloud Delivery Update (2027-01-01)
+# Fluent AI — Additional Live Verification (2027-01-01)
 
-## Live FastAPI and PostgreSQL (free, Replace D1 for the real API path)
+## Confirmed core path
 
-- **FastAPI on Render Free:** https://fluent-ai-fastapi-free.onrender.com
-  (`srv-dcrdp3uc6qcc739rpmhg`, plan **free**, runtime Python). The latest observed
-  deployment is `live`; `/healthz` and `/readyz` returned HTTP 200, the latter with
-  `database: connected`. Render Freeallows no payment method and has 0.1 CPU/
-  512 MB RAM plus sleep after about 15 minutes idle and 50–60 second cold start.
-  It is not a 24/7 SLA.
-- **PostgreSQL/pgvector on temporary Neon:** project `silent-pond-93671198`,
-  branch `br-plain-surf-bsoxet2r`, region `aws-ap-southeast-1`. Created with
-  Neon Claimable without a personal account or card. Expires 2027-01-03
-  22:25:48 UTC (72 h from creation); claim with `neonctl claim accept` if it
-  should be kept. Migration 0001→0002, `vector`, `pg_trgm`, HNSW vector index
-  and GIN full-text index were verified by a GitHub Action; DB was about 8.7 MB.
-  FastAPI `readyz` confirms its asyncpg connection to this temporary DB.
-- **Static UI:** https://ddcc0022.github.io/fluent-ai-cloud/ is still deployed
-  via GitHub Pages. Its latest Pages build sets
-  `NEXT_PUBLIC_API_BASE_URL=https://fluent-ai-fastapi-free.onrender.com`.
-  GitHub Pages build `53051942668` and the previous Pages deploy were green.
-- **Real browser evidence (Playwright CLI, not native Browser Subagent):** on
-  the public Pages register page, a new account was submitted, page navigated
-  to `/vi/placement/`, `GET /placement/current` `200`; a later Playwright
-  check showed three radio choices for the first placement question. Reload
-  sent `POST /api/v1/auth/refresh` `200` and `GET /api/v1/placement/current`
-  `200`; the HttpOnly cookie `fluent_refresh` was saved at domain
-  `fluent-ai-fastapi-free.onrender.com`; localStorage/sessionStorage remained
-  empty. A registration returned `201` on the Render FastAPI. Login after the
-  last JWT rotation was not conclusively observed in the short check.
+- Github Pages preview: https://ddcc0022.github.io/fluent-ai-cloud/ (HTTP 200).
+- FastAPI Render Free service: https://fluent-ai-fastapi-free.onrender.com
+  Status live, `/healthz` HTTP 200, `/readyz` HTTP 200 with
+  `{"status":"ready","database":"connected","cloud_only":true}`. The Pages build
+  uses this FastAPI URL, not the older Cloudflare Worker D1 fallback.
+- Neon temporary PostgreSQL (Claimable) project `silent-pond-93671198` was
+  migrated with `0001_cloud_core → 0002_api_foundations`. A GitHub Actions run
+  confirmed `vector`, `pg_trgm`, 13 public tables, `vector(1024)` HNSW index,
+  `search_vector` GIN index and DB size around 8.7 MB. It expires
+  2027-01-03 22:25:48 UTC unless claimed. The previously printed Neon password
+  must be rotated before retention.
+- Earlier browser checks against Pages/FastAPI confirmed registration and reload
+  via HttpOnly `fluent_refresh` (refresh 200), an empty local/session storage,
+  and the first placement question showing radio options. A complete login after
+  the latest JWT rotation was not conclusively measured.
 
-## Security cleanup required
+## LanguageTool/Writing experiment on Render Free (not wired)
 
-- A Render API key was accidentally pasted into chat. **Revoke it** in Render
-  Account Settings after the work is complete; replace the GitHub Actions
-  secret `RENDER_API_KEY` with a new scoped key if it is needed later.
-- While configuring env through Render API, its API response printed Neon
-  connection strings and a generated JWT once in tool output. Do not reuse the
-  printed values; **rotate the Neon role password** before claim/long-term use
-  and rotate/avoid exposing secrets in tool outputs. The FastAPI JWT was later
-  replaced with a newly generated value stored via Render's environment update
-  (the response was discarded), and the service was redeployed.
-- `NEON_DATABASE_URL` / `NEON_DATABASE_URL_DIRECT` remain in GitHub Actions
-  secrets. Temporary Neon env is present in the local temp dir only for
-  handoff; delete it after claim/rotation. No secret is committed to GitHub.
+- A Render Free Docker service `fluent-lt-free` built the pinned
+  `erikvl87/languagetool:6.8` image from the repository `Dockerfile`, with
+  `Java_Xms=96m`, `Java_Xmx=300m` and no ngrams. `/v2/languages` briefly returned
+  HTTP 200 and a test `/v2/check` was logged by the instance as completed, but
+  the service restarted (`502`) after text checks. After reducing heap to 256 MB
+  and one check thread, `/v2/check` still timed out and the service returned
+  502. This is an instability/RAM limitation on the 512 MB Free instance, not a
+  verified writing feature.
+- `fluent-writing-eval-free` and `fluent-lt-free` were suspended through the
+  Render API (HTTP 202) to stop using free quota. FastAPI was not pointed at
+  either service, so the writing gateway remains explicit `unavailable` instead
+  of reporting fake grammar results.
+- R2 is not enabled: Cloudflare API rejected bucket creation with code `10042`
+  and requires billing-method activation. No R2 or paid plan was purchased.
 
-## Existing / still incomplete
+## Still open
 
-- The earlier minimal Cloudflare Worker + D1 auth/placement API remains live
-  at https://fluent-ai-disposable-api.fluent-cloudflare-worker-proto.workers.dev
-  as a fallback but the static UI now uses FastAPI. Its D1 DB is not the
-  Postgres schema.
-- No R2 buckets were created (Cloudflare `10042` requires enabling R2 with a
-  billing method). Small file storage could use D1 or GitHub Release assets,
-  but uploads/large docs are not verified; use streamed public-domain URLs for
-  open lessons.
-- Prompt 2–3 real cloud ingestion and scale targets (3,000 lessons, 1,000,000
-  records, 357.7M/360.9M estimates, 12 audio sources, Common Crawl) are not
-  reached or verified on PostgreSQL.
-- Prompt 4–9 studio/gateway contracts exist and CI verifies their tests, but
-  speech/writing/voice models, RAG upload, QLoRA training, audio latency <600
-  ms, live 24/7 operation and full Browser Subagent journey remain unverified
-  or unavailable. Do not mark those goals complete.
+Real large-scale curriculum/AI ingestion, RAG uploads, model speech/voice/
+writing deep grading, QLoRA training, sub-600 ms latency, continuous 24/7
+operation, and the full Browser Subagent E2E journey remain unverified. Do not
+treat this document or CI contract tests as completion evidence for those.
