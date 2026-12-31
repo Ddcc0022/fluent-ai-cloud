@@ -25,7 +25,7 @@ export default function WritingStudio() {
     setError(""); setBusy("quick"); setDeep(null);
     const result = await quickCheckWriting(parsed.data.text, parsed.data.language);
     setBusy("");
-    if (result.state === "ready") setQuick(result.data); else { setQuick(null); setError(result.state === "signed-out" ? t("serviceSignedOut") : t("serviceBlockedCopy")); }
+    if (result.state === "ready" && result.data) { setQuick(result.data.grammar.available ? result.data : null); if (!result.data.grammar.available) setError(t("serviceBlockedCopy")); } else { setQuick(null); setError(result.state === "signed-out" ? t("serviceSignedOut") : t("serviceBlockedCopy")); }
   }
   async function deepGrade() {
     const parsed = writingRequestSchema.safeParse({ prompt, text: draft, standard: "ielts", rubric: "TR", language });
@@ -33,7 +33,7 @@ export default function WritingStudio() {
     setError(""); setBusy("deep");
     const result = await deepGradeWriting({ prompt: parsed.data.prompt, text: parsed.data.text, standard: parsed.data.standard, rubric: parsed.data.rubric });
     setBusy("");
-    if (result.state === "ready") setDeep(result.data); else { setDeep(null); setError(result.state === "signed-out" ? t("serviceSignedOut") : t("writingDeepUnavailable")); }
+    if (result.state === "ready" && result.data) { setDeep(result.data); if (!result.data.available) setError(t("writingDeepUnavailable")); } else { setDeep(null); setError(result.state === "signed-out" ? t("serviceSignedOut") : t("writingDeepUnavailable")); }
   }
   const quickReady = readiness.canUse && readiness.result.data?.capabilities.some((item) => item.name === "quick_check" && item.available);
   const deepReady = readiness.canUse && readiness.result.data?.capabilities.some((item) => item.name === "deep_grade" && item.available);

@@ -27,9 +27,6 @@ const suggestionSchema = z.object({
 });
 export type WritingSuggestion = z.infer<typeof suggestionSchema>;
 export const writingQuickSchema = z.object({
-  available: z.boolean(),
-  code: z.string().max(80).optional(),
-  message: z.string().max(500).optional(),
   matches: z.array(suggestionSchema).max(1_000),
   stats: z.object({
     word_count: z.number().int().min(0).max(25_000),
@@ -40,8 +37,8 @@ export const writingQuickSchema = z.object({
     repeated_words: z.array(z.string().max(100)).max(30).default([]),
   }),
   grammar: z.object({
-    available: z.boolean(), code: z.string().optional(), message: z.string().optional(),
-  }).optional(),
+    available: z.boolean(), code: z.string().max(80).optional(), message: z.string().max(500).optional(),
+  }),
 });
 export type WritingQuickCheck = z.infer<typeof writingQuickSchema>;
 

@@ -36,9 +36,8 @@ describe("Prompt 5–8 preview boundaries", () => {
     render(<Workspace />);
     expect(await screen.findByRole("button", { name: dictionary.vi.workspaceUpload })).toBeDisabled();
     expect(screen.queryByRole("input")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(dictionary.vi.workspaceQuery), { target: { value: "What changed?" } });
-    fireEvent.click(screen.getByRole("button", { name: dictionary.vi.workspaceSearch }));
-    expect(screen.getByRole("heading", { name: dictionary.vi.workspaceCitationEmpty })).toBeInTheDocument();
+    expect(screen.getByLabelText(dictionary.vi.workspaceQuery)).toBeDisabled();
+    expect(screen.getByRole("button", { name: dictionary.vi.workspaceSearch })).toBeDisabled();
     expect(screen.queryByText(/cited paragraph/i)).not.toBeInTheDocument();
   });
 

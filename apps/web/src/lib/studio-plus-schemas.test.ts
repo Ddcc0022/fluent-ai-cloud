@@ -8,10 +8,11 @@ describe("Prompt 5–8 gateway response boundaries", () => {
   });
 
   it("checks offsets and guards writing statistics before rendering feedback", () => {
-    const check = { available: true, grammar: { available: true }, stats: { word_count: 12, sentence_count: 2, average_sentence_length: 6, type_token_ratio: .7, cefr_distribution: { A2: .5 }, repeated_words: [] }, matches: [{ offset: 0, length: 5, message: "Check spelling", rule_id: "SPELL", replacements: ["there"] }] };
+    const check = { grammar: { available: true }, stats: { word_count: 12, sentence_count: 2, average_sentence_length: 6, type_token_ratio: .7, cefr_distribution: { A2: .5 }, repeated_words: [] }, matches: [{ offset: 0, length: 5, message: "Check spelling", rule_id: "SPELL", replacements: ["there"] }] };
     expect(writingQuickSchema.safeParse(check).success).toBe(true);
     expect(writingQuickSchema.safeParse({ ...check, stats: { ...check.stats, type_token_ratio: 1.4 } }).success).toBe(false);
     expect(writingQuickSchema.safeParse({ ...check, matches: [{ ...check.matches[0], length: 0 }] }).success).toBe(false);
+    expect(writingQuickSchema.safeParse({ available: false, service: "writing", code: "not_configured", message: "Writing service is unavailable" }).success).toBe(false);
   });
 
   it("requires real four-criterion data only when deep grading is available", () => {
