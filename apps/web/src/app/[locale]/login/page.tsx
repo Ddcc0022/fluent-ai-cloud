@@ -19,9 +19,10 @@ export default function Login() {
     catch { setError(t("loginFailed")); }
   };
   return (
-    <main className="mx-auto max-w-xl px-5 py-12">
+    <main className="page-shell auth-shell">
       <form className="card" onSubmit={handleSubmit(submit)}>
         <h1 className="text-3xl font-extrabold">{t("login")}</h1>
+        <p className="form-note">{t("demo")}</p>
         <label className="field">{t("email")}<input {...register("email")} type="email" autoComplete="email" /></label>
         <label className="field">{t("password")}<input {...register("password")} type="password" autoComplete="current-password" /></label>
         {error && <p className="error" role="alert">{error}</p>}

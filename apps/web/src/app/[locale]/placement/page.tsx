@@ -39,11 +39,11 @@ export default function Placement() {
       else { setChoice(0); await load(); }
     } catch { setError(t("loginFailed")); }
   }
-  if (error) return <main className="mx-auto max-w-xl p-8"><p role="alert" className="error">{error}</p></main>;
-  if (result) return <main className="mx-auto max-w-xl p-8"><section className="card"><h1 className="text-3xl font-extrabold">{t("result")}</h1><p className="mt-5 text-5xl font-black">{result.cefr_level}</p><p className="mt-2">{result.correct} / {result.total}</p><p className="mt-5 text-sm" style={{color:"var(--muted)"}}>{t("demo")}</p></section></main>;
-  if (!question) return <main className="mx-auto max-w-xl p-8">{t("ready")}</main>;
+  if (error) return <main className="page-shell auth-shell"><p role="alert" className="error">{error}</p></main>;
+  if (result) return <main className="page-shell auth-shell"><section className="card"><h1 className="text-3xl font-extrabold">{t("result")}</h1><p className="mt-5 text-5xl font-black" style={{color:"var(--brand)"}}>{result.cefr_level}</p><p className="mt-2">{result.correct} / {result.total}</p><p className="mt-5 text-sm muted">{t("demo")}</p></section></main>;
+  if (!question) return <main className="page-shell auth-shell"><p className="muted">{t("ready")}</p></main>;
   return (
-    <main className="mx-auto max-w-xl p-8">
+    <main className="page-shell auth-shell">
       <section className="card">
         <p>{question.position} / {question.total} · {question.question.level}</p>
         <div className="my-4 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full" style={{background:"var(--brand)",width:`${100 * question.position / question.total}%`}} /></div>

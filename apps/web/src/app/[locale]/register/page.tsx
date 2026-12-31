@@ -24,9 +24,10 @@ export default function Register({params}: {params?: {locale?: string}}) {
     } catch { setError(t("loginFailed")); }
   };
   return (
-    <main className="mx-auto max-w-xl px-5 py-12">
+    <main className="page-shell auth-shell">
       <form className="card" onSubmit={handleSubmit(submit)}>
         <h1 className="text-3xl font-extrabold">{t("signup")}</h1>
+        <p className="form-note">{t("demo")}</p>
         <label className="field">{t("email")}<input {...field("email")} type="email" autoComplete="email" />{errors.email && <span className="error">{errors.email.message}</span>}</label>
         <label className="field">{t("name")}<input {...field("display_name")} autoComplete="name" />{errors.display_name && <span className="error">{errors.display_name.message}</span>}</label>
         <label className="field">{t("password")}<input {...field("password")} type="password" autoComplete="new-password" />{errors.password && <span className="error">{errors.password.message}</span>}</label>
