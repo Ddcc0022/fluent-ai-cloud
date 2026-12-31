@@ -1,0 +1,84 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { authorizedFetch, hasConfiguredApi } from "./api";
+import {
+  dictationGradeSchema, lessonListSchema, listeningLessonSchema, readingListSchema,
+  readingQuestionSchema, readingTextSchema, studyNoteSchema, videoStudySchema,
+  vocabularyDeckSchema, vocabularyEntrySchema,
+  type DictationGrade, type LessonList, type ListeningLesson, type ReadingQuestion,
+  type ReadingText, type StudyNote, type VideoStudy, type VocabularyCard, type VocabularyEntry,
+} from "./studio-schemas";
+import type { ZodType } from "zod";
+
+type ServiceResult<T> = { status: "ready"; data: T } | { status: "missing" | "error"; message: string };
+
+/**
+ * Cloud responses are checked before any studio renders them. A test seam returns
+ * the same shape without another HTTP service; previews never fabricate success.
+ */
+export type StudioHttp = (path: string, init?: RequestInit) => Promise<Response>;
+const unavailable = () => Promise.reject(new Error("No learning API configured"));
+
+async function readValidated<T>(http: StudioHttp, path: string, schema: ZodType<T>, init?: RequestInit): Promise<ServiceResult<T>> {
+  try {
+    const response = await http(path, init);
+    if ([404, 405, 501].includes(response.status)) return { status: "missing", message: `HTTP ${response.status}` };
+    if (!response.ok) return { status: "error", message: `HTTP ${response.status}` };
+    const data = schema.safeParse(await response.json());
+    return data.success ? { status: "ready", data: data.data } : { status: "error", message: "Invalid response" };
+  } catch { return { status: "missing", message: "Request unavailable" }; }
+}
+
+export function useStudioResource<T>(path: string, schema: ZodType<T>, dependencies: readonly unknown[] = [], http?: StudioHttp) {
+  const [result, setResult] = useState<ServiceResult<T>>({ status: "missing", message: "Not loaded" });
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  useEffect(() => {
+    let live = true;
+    if (!hasConfiguredApi()) { setResult({ status: "missing", message: "No learning API configured" }); return () => { live = false; }; }
+    setResult({ status: "missing", message: "Loading" });
+    void readValidated(http ?? authorizedFetch, path, schema).then((response) => { if (live) setResult(response); });
+    return () => { live = false; };
+  // Callers supply the complete request identity through dependencies.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, schema, reloadKey, http, ...dependencies]);
+  return { result, reload };
+}
+
+export const useLessonList = (http?: StudioHttp) => useStudioResource<LessonList>("/api/v1/lessons?skill=listening&commercial_safe=true", lessonListSchema, [], http);
+export const useListeningLesson = (id: string, http?: StudioHttp) => useStudioResource<ListeningLesson>(`/api/v1/lessons/${encodeURIComponent(id)}`, listeningLessonSchema, [id], http);
+export const useReadingList = (topic: string, level: string, http?: StudioHttp) => useStudioResource(`/api/v1/reading?topic=${encodeURIComponent(topic)}${level === "current" ? "" : `&cefr=${encodeURIComponent(level)}`}&commercial_safe=true`, readingListSchema, [level, topic], http);
+export const useReadingText = (id: string, http?: StudioHttp) => useStudioResource(`/api/v1/reading/${encodeURIComponent(id)}`, readingTextSchema, [id], http);
+export const useReadingQuestions = (id: string, http?: StudioHttp) => useStudioResource<ReadonlyArray<ReadingQuestion>>(`/api/v1/reading/${encodeURIComponent(id)}/questions`, readingQuestionSchema.array().max(20), [id], http);
+export const useVocabularyDeck = (http?: StudioHttp) => useStudioResource("/api/v1/vocabulary/cards?due=true", vocabularyDeckSchema, [], http);
+export const useVideoStudy = (id: string, http?: StudioHttp) => useStudioResource<VideoStudy>(`/api/v1/video-studies/${encodeURIComponent(id)}`, videoStudySchema, [id], http);
+
+export async function lookupWord(wordId: string, http?: StudioHttp): Promise<ServiceResult<VocabularyEntry>> {
+  return readValidated(http ?? authorizedFetch, `/api/v1/vocabulary/${encodeURIComponent(wordId)}?cefr=current`, vocabularyEntrySchema);
+}
+
+export async function gradeDictation(payload: { text: string; lesson_id: string; segment_id: string }, http?: StudioHttp): Promise<ServiceResult<DictationGrade>> {
+  return readValidated(http ?? authorizedFetch, "/api/v1/dictation/grade", dictationGradeSchema, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  });
+}
+
+export async function saveReviewCard(entryId: string, http?: StudioHttp): Promise<ServiceResult<VocabularyCard>> {
+  return readValidated(http ?? authorizedFetch, "/api/v1/vocabulary/cards", vocabularyDeckSchema.shape.cards.element, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vocab_entry_id: entryId }),
+  });
+}
+
+export async function reviewCard(cardId: string, grade: 1 | 2 | 3, http?: StudioHttp): Promise<ServiceResult<VocabularyCard>> {
+  return readValidated(http ?? authorizedFetch, `/api/v1/vocabulary/cards/${encodeURIComponent(cardId)}/review`, vocabularyDeckSchema.shape.cards.element, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grade }),
+  });
+}
+
+export async function saveStudyNote(videoId: string, note: StudyNote, http?: StudioHttp): Promise<ServiceResult<StudyNote>> {
+  return readValidated(http ?? authorizedFetch, `/api/v1/video-studies/${encodeURIComponent(videoId)}/notes`, studyNoteSchema, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(note),
+  });
+}
+
+export function getStudioClient(): StudioHttp { return hasConfiguredApi() ? authorizedFetch : unavailable; }

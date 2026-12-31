@@ -11,13 +11,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "next": "16.1.6",
     "@hookform/resolvers": "5.2.2",
+    "next": "16.1.6",
     "next-intl": "4.8.2",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-hook-form": "7.71.1",
     "tailwindcss": "4.1.17",
+    "wavesurfer.js": "8.1.7",
     "zod": "4.3.6"
   },
   "devDependencies": {

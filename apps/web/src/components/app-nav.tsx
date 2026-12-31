@@ -15,6 +15,7 @@ export function AppNav({ locale }: { locale: string }) {
         <span>fluent<span style={{ color: "var(--brand)" }}>.</span></span>
       </Link>
       <nav className="nav-links" aria-label={t("navLabel")}>
+        <Link href="/learn/listening">{t("studioNav")}</Link>
         <Link href="/register">{t("signup")}</Link>
         <Link href="/login">{t("login")}</Link>
         <Link href="/placement">{t("placement")}</Link>
