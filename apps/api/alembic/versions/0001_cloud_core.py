@@ -11,6 +11,11 @@ branch_labels = None
 depends_on = None
 
 
+# This pre-0002 revision imported live models. Keep only its historical contract:
+# revisions after 0001 own their new DDL so an upgrade from 0001 cannot be skipped.
+MIGRATED_AFTER_0001 = {"privacy_consent_events"}
+
+
 def upgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name == "postgresql":
@@ -22,6 +27,8 @@ def upgrade() -> None:
                 *enum_type.enums, name=enum_type.name
             ).create(bind, checkfirst=False)
     for table in Base.metadata.sorted_tables:
+        if table.name in MIGRATED_AFTER_0001:
+            continue
         # PostgreSQL enums were explicitly created once above; do not emit them again.
         for column in table.columns:
             if bind.dialect.name == "postgresql" and isinstance(column.type, SAEnum):
@@ -47,4 +54,6 @@ def downgrade() -> None:
         for enum_type in (LICENSE_TIER_TYPE, CEFR_TYPE, SKILL_TYPE):
             postgresql.ENUM(*enum_type.enums, name=enum_type.name).drop(bind, checkfirst=True)
     for table in reversed(Base.metadata.sorted_tables):
+        if table.name in MIGRATED_AFTER_0001:
+            continue
         table.drop(bind, checkfirst=True)
