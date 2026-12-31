@@ -1,6 +1,7 @@
 """Online-safe additions for existing Prompt 1 cloud databases."""
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "0002_api_foundations"
 down_revision = "0001_cloud_core"
@@ -42,10 +43,6 @@ def upgrade() -> None:
                         f"fk_{table}_owner_cascade", table, "users",
                         [fk["constrained_columns"][0]], ["id"], ondelete="CASCADE",
                     )
-        # Existing rows stay commercial_safe for the new Python-side licensed defaults;
-        # the explicit predicates below remain the authoritative public API filters.
-        for table in ("lessons", "vocab_entries"):
-            op.execute(f"ALTER TABLE public.{table} ALTER COLUMN commercial_safe SET DEFAULT true")
 
 
 def downgrade() -> None:
