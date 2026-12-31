@@ -25,9 +25,9 @@ from pgvector.sqlalchemy import Vector
 from fluent_api.enums import CEFRLevel, LicenseTier, Skill
 
 # Reuse PostgreSQL-named enum objects across tables so SQLAlchemy creates each once.
-LICENSE_TIER_TYPE = Enum(LicenseTier, name="license_tier")
-CEFR_TYPE = Enum(CEFRLevel, name="cefr_level")
-SKILL_TYPE = Enum(Skill, name="skill")
+LICENSE_TIER_TYPE = Enum(LicenseTier, name="license_tier", values_callable=lambda x: [item.value for item in x])
+CEFR_TYPE = Enum(CEFRLevel, name="cefr_level", values_callable=lambda x: [item.value for item in x])
+SKILL_TYPE = Enum(Skill, name="skill", values_callable=lambda x: [item.value for item in x])
 
 
 def utcnow() -> datetime:
@@ -168,6 +168,7 @@ class DocumentChunk(Base):
     __table_args__ = (
         UniqueConstraint("document_id", "ordinal", name="uq_chunk_document_ordinal"),
         CheckConstraint("license_tier = 'commercial_safe'", name="ck_public_chunk_commercial"),
+        Index("ix_chunk_owner", "user_id"),
     )
 
 
