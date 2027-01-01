@@ -2,6 +2,7 @@ interface Env {
   DB: D1Database;
   JWT_SECRET: string;
   GOOGLE_API_KEY?: string;
+  WORKER_PROXY_TOKEN?: string;
 }
 
 const enc = new TextEncoder();
@@ -481,7 +482,7 @@ function chatContext(cefr: string, topic: string): string {
   return `${CHAT_SYSTEM} Trình độ CEFR hiện tại: ${cefr}. Chủ đề buổi học: ${topic || "tiếng Anh hằng ngày"}.`;
 }
 
-async function fastApiGeminiChat(request: Request, input: ChatInput, history: ChatHistory[]): Promise<string> {
+async function fastApiGeminiChat(env: Env, request: Request, input: ChatInput, history: ChatHistory[]): Promise<string> {
   // Cloudflare Workers in some colos (HK) are rejected by Gemini with 400
   // "User location is not supported" — FastAPI in Singapore can call it.
   const auth = request.headers.get("Authorization");
@@ -491,11 +492,11 @@ async function fastApiGeminiChat(request: Request, input: ChatInput, history: Ch
     const timer = setTimeout(() => controller.abort(), 15000);
     const response = await fetch("https://fluent-ai-fastapi-free.onrender.com/api/v1/chat/nonstream", {
       method: "POST",
-      headers: { Authorization: auth, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-worker-proxy": env.WORKER_PROXY_TOKEN ?? "" },
       signal: controller.signal,
       body: JSON.stringify({ message: input.message, cefr: input.cefr, topic: input.topic, history: history.slice(-12) }),
     }).finally(() => clearTimeout(timer));
-    if (!response.ok) { console.log("PROXY_HTTP", response.status, (await response.text()).slice(0,200)); return ""; }
+    if (!response.ok) return "";
     const data = await response.json() as {reply?: unknown};
     return typeof data.reply === "string" ? data.reply.slice(0, 8000) : "";
   } catch { return ""; }
@@ -1041,7 +1042,7 @@ export default {
         const now = Math.floor(Date.now() / 1000);
         await ensureTutorTable(env.DB);
         const history = await chatHistory(env.DB, userId, now, input.history);
-        const generated = (await geminiChat(env, input, history)) || (await fastApiGeminiChat(request, input, history));
+        const generated = (await geminiChat(env, input, history)) || (await fastApiGeminiChat(env, request, input, history));
         const engine = generated ? "llm:gemini-free" : "scripted:socratic-v1";
         const reply = generated || scriptedChat(input, history, history.filter((item) => item.role === "user").length);
         await saveChatTurn(env.DB, userId, input.message, reply, now);

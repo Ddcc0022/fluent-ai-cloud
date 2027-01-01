@@ -9,6 +9,7 @@ The API key is used only in the ``x-goog-api-key`` header and is never logged.
 from __future__ import annotations
 
 import json
+import secrets
 from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -200,16 +201,17 @@ def register_chat_routes(app, *, account_dep, limit_dep, settings, client_dep) -
     async def chat_nonstream(
         payload: ChatStreamIn,
         request: Request,
-        account=account_marker,
         client: AsyncClient = client_marker,
-        _limit: None = limit_marker,
     ) -> dict[str, object]:
         """Same engine decision as /chat/stream but a single JSON reply.
 
         Used by the Cloudflare Worker when Gemini rejects its colo location
         (HK 400 user location not supported); Worker keeps its own D1 history.
         """
-        del account, _limit
+        supplied = (request.headers.get("x-worker-proxy") or "").strip()
+        expected = settings.worker_proxy_token
+        if not expected or not secrets.compare_digest(supplied, expected):
+            raise HTTPException(status_code=401, detail="Worker proxy token required")
         origin = request.headers.get("origin")
         if origin and origin.rstrip("/") != settings.web_origin.rstrip("/"):
             raise HTTPException(status_code=403, detail="Origin is not allowed")

@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     gateway_requests_per_minute: int = Field(default=20, ge=1, le=120)
     # Server-side only. Never serialise settings, log a key, or return it in a response.
     google_api_key: str = Field(default="", repr=False)
+    worker_proxy_token: str = Field(default="", repr=False)
     gemini_model: str = Field(default="gemini-3.5-flash-lite", max_length=80)
 
     @model_validator(mode="after")
