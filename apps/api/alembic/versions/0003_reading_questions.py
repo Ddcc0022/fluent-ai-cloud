@@ -64,7 +64,7 @@ def upgrade() -> None:
         sa.Column("source_name", sa.String(160), nullable=False),
         sa.Column("source_url", sa.Text(), nullable=False),
         sa.Column("license", sa.String(80), nullable=False),
-        sa.Column("license_tier", sa.String(32), nullable=False),
+        sa.Column("license_tier", sa.Enum("commercial_safe", "verify_commercial", "research_non_commercial", name="license_tier", create_type=False), nullable=False),
         sa.Column("usage_policy", sa.String(160), nullable=False),
         sa.Column("commercial_safe", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.UniqueConstraint("lesson_id", "ordinal", name="uq_question_lesson_ordinal"),
