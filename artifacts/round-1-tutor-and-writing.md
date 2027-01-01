@@ -70,3 +70,14 @@
 
 ### Honest boundary (unchanged)
 - These are **upstream metadata rows verified live** — NOT rows stored in Fluent AI DBs (`cloud_rows_stored` = 0). The >300B Common Crawl pages and 2.185M audio *hours* remain catalogue claims (not stored/measured).
+## Round 3 — real Simple English Wikipedia reading source (CC BY-SA 3.0)
+- Added `simple_wikipedia` to `ai_corpus/live_allowlist.yaml` pinned to revision `b04c8d1ceb2f5cd4588862100d08de323dccfbaa` (file `20231101.simple/train-00000-of-00001.parquet`).
+- `ai_corpus/live_job.py`: new `license_marker()` maps license families (mit / odc-by / cc-by-sa) to the card token; new `simple_wikipedia` adapter (`title`+`text`+`url` → id `simplewiki:<title>`); both `upstream_card` and `cloud_read_smoke` now use it.
+- Bounded live read verified: `uv run python -m ai_corpus.live_job --source simple_wikipedia --limit 3 --commercial-only` → rows_read 3, rows_emitted 3, license fields complete, `cloud_rows_verified 0`.
+- New generator `curriculum/simple_wiki_seed.py` (bounded stream, cleaning, heuristic CEFR, paragraphs→segments) + `deploy/cloudflare-worker/seed-simple-wiki.sql`: **30 reading lessons + 205 segments**, all `commercial_safe=1`, CEFR spread A2 3 / B1 7 / B2 10 / C1 10; validated by loading into SQLite with the D1 schema (0 non-safe rows).
+- Documented apply step in `deploy/cloudflare-worker/README.md` (`wrangler d1 execute fluent-free --file seed-simple-wiki.sql --remote`).
+- Tests: harvester 33 (was 30); api 37; web 47. Commits: 9ea561e, 8aa3ef5, e633a00.
+
+### Still open / honest limits
+- The 30 lessons are a **seed SQL file** — not yet applied to live D1 (no Cloudflare credentials here). Apply with wrangler to make them live.
+- Reading lessons are heuristic-CEFR labelled and titled "(Simple English Wikipedia)"; no comprehension questions generated for them yet.
