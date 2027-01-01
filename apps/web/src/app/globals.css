@@ -715,6 +715,39 @@ kbd { padding: 2px 5px; border: 1px solid #d9e0d2; border-radius: 4px; color: #4
 .shadowing-segment-nav button:disabled { opacity: .45; cursor: default; }
 .shadowing-reference { font-size: 1.02rem; line-height: 1.6; color: #263b2d; margin: 0; }
 .shadowing-controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.shadowing-manual { display: grid; gap: 6px; }
+.shadowing-manual label { font-size: .68rem; font-weight: 700; }
+.shadowing-manual textarea { width: 100%; padding: 10px 11px; resize: vertical; border: 1px solid #bdcbb7; border-radius: 9px; font: inherit; font-size: .8rem; }
+.shadowing-manual-toggle { margin-left: 0; justify-self: start; font-size: .66rem; }
+
+/* Dictation studio */
+.dictation-studio { display: grid; gap: 18px; }
+.dictation-audio audio { display: none; }
+.dictation-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 4px 0 2px; }
+.dictation-transport .play-button { cursor: pointer; }
+.dictation-rate { display: inline-flex; align-items: center; gap: 6px; font-size: .62rem; color: #5b6d5c; }
+.dictation-rate select { width: auto !important; min-height: 31px !important; padding: 4px 7px !important; font-size: .62rem !important; }
+.dictation-time { font-size: .66rem; color: #5b6d5c; }
+.dictation-replay { min-height: 33px; padding: 5px 12px; font-size: .64rem; cursor: pointer; }
+.dictation-segments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.dictation-segment { display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid #d9e3d1; border-radius: 8px; background: #f9fbf6; color: #53705a; font-size: .65rem; cursor: pointer; }
+.dictation-segment[data-active] { border-color: var(--brand); background: #e9f3e4; color: var(--brand-dark); font-weight: 750; }
+.dictation-segment small { color: #8a9a88; font-size: .55rem; }
+.dictation-segment em { font-style: normal; font-weight: 750; color: var(--brand-dark); }
+.dictation-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.dictation-link { border: 0; padding: 0; background: transparent; color: var(--brand-dark); font: inherit; font-size: .65rem; font-weight: 750; text-decoration: underline; cursor: pointer; }
+.dictation-answer-reveal { margin: 8px 0 0 !important; font-size: .68rem !important; color: #33453a !important; }
+.dictation-result-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+.dictation-result .grade-score strong small { font-size: .68rem; margin-left: 3px; color: #6a7f6c; font-family: inherit; }
+.dictation-result .diff-words > span { display: inline-flex; align-items: baseline; gap: 3px; }
+.dictation-picker { display: grid; gap: 4px; }
+.dictation-aside-title { font-size: 1.15rem !important; }
+.dictation-lesson-list { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 7px; max-height: 380px; overflow: auto; }
+.dictation-lesson-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px; border: 1px solid #dee6d7; border-radius: 9px; background: #fff; color: var(--ink); text-align: left; font-size: .7rem; cursor: pointer; }
+.dictation-lesson-btn[aria-pressed="true"] { border-color: var(--brand); background: #eef6e9; }
+.dictation-lesson-btn strong { flex: 1; font-weight: 650; }
+.dictation-lesson-level { padding: 1px 5px; border-radius: 4px; background: #e6f0dd; color: #456a3e; font-size: .55rem; font-weight: 800; }
+@media (max-width: 700px) { .dictation-actions { justify-content: flex-start; } }
 
 /* Data ledger */
 .data-summary .plus-metrics strong { font-size: 1.3rem; }

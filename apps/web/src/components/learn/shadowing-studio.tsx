@@ -12,6 +12,8 @@ export function ShadowingStudio({ lesson }: { lesson: ListeningLesson }) {
   const [index, setIndex] = useState(0);
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState("");
+  const [manual, setManual] = useState("");
+  const [useManual, setUseManual] = useState(false);
   const [feedback, setFeedback] = useState<TutorSegmentFeedback | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,7 +27,7 @@ export function ShadowingStudio({ lesson }: { lesson: ListeningLesson }) {
   function startListening() {
     const Ctor = speechRecognitionCtor();
     if (!Ctor || !segment) { setError(t("shadowingUnsupported")); return; }
-    setError(""); setFeedback(null); setHeard("");
+    setError(""); setFeedback(null); setHeard(""); setUseManual(false);
     let recognition: SpeechRecognitionLike;
     try { recognition = new Ctor(); } catch { setError(t("shadowingUnsupported")); return; }
     const session = createTranscriptSession(recognition);
@@ -42,7 +44,7 @@ export function ShadowingStudio({ lesson }: { lesson: ListeningLesson }) {
   }
 
   async function checkTranscript() {
-    const transcript = (heard || sessionRef.current?.text || "").trim();
+    const transcript = (useManual ? manual : (heard || sessionRef.current?.text || "")).trim();
     if (!transcript || !segment) return;
     setBusy(true); setError("");
     const result = await segmentFeedback({ lesson_id: lesson.id, segment_id: segment.id, transcript });
@@ -51,19 +53,36 @@ export function ShadowingStudio({ lesson }: { lesson: ListeningLesson }) {
     else setError(result.state === "signed-out" ? t("tutorSignedOut") : t("tutorError"));
   }
 
+  function moveSegment(next: number) {
+    setIndex(next); setFeedback(null); setHeard(""); setManual(""); setError("");
+  }
+  const transcriptReady = (useManual ? manual : (heard || sessionRef.current?.text || "")).trim().length > 0;
+  const manualMode = useManual || !supported;
+
   if (!segment) return null;
   return <section className="plus-panel shadowing-capture">
     <div className="plus-panel-head"><div><p className="learn-section-label">02 / {t("shadowingMode")}</p><h2>{t("shadowingCaptureTitle")}</h2></div><StoreBadge tone={supported ? "mint" : "sun"}>{supported ? t("shadowingSupported") : t("shadowingUnsupported")}</StoreBadge></div>
     <div className="shadowing-segment-nav">
-      <button type="button" disabled={index <= 0} onClick={() => { setIndex(index - 1); setFeedback(null); setHeard(""); }}>← {t("shadowingPrev")}</button>
+      <button type="button" disabled={index <= 0} onClick={() => moveSegment(index - 1)}>← {t("shadowingPrev")}</button>
       <span>{t("shadowingSegment")} {index + 1} / {lesson.segments.length}</span>
-      <button type="button" disabled={index >= lesson.segments.length - 1} onClick={() => { setIndex(index + 1); setFeedback(null); setHeard(""); }}>{t("shadowingNext")} →</button>
+      <button type="button" disabled={index >= lesson.segments.length - 1} onClick={() => moveSegment(index + 1)}>{t("shadowingNext")} →</button>
     </div>
     <p className="shadowing-reference">{segment.transcript}</p>
     <div className="shadowing-controls">
-      <StoreButton disabled={!supported || busy} onClick={() => (listening ? stopListening() : startListening())}>{listening ? t("shadowingStop") : t("shadowingRecord")}</StoreButton>
-      <StoreButton variant="secondary" disabled={busy || listening || !(heard.trim())} onClick={() => void checkTranscript()}>{busy ? t("serviceChecking") : t("tutorCheckTranscript")}</StoreButton>
+      <StoreButton disabled={!supported || busy} onClick={() => (listening ? stopListening() : startListening())} aria-pressed={listening}>{listening ? t("shadowingStop") : t("shadowingRecord")}</StoreButton>
+      <StoreButton variant="secondary" disabled={busy || listening || !transcriptReady} onClick={() => void checkTranscript()}>{busy ? t("serviceChecking") : t("tutorCheckTranscript")}</StoreButton>
     </div>
+    {supported && <p className="plus-note">{t("shadowingEngineNote")}</p>}
+    {manualMode
+      ? <div className="shadowing-manual">
+          <label htmlFor={`shadowing-manual-${segment.id}`}>{t("shadowingManual")}</label>
+          <textarea id={`shadowing-manual-${segment.id}`} value={manual} maxLength={2000} rows={2} placeholder={t("shadowingManualPlaceholder")}
+            onChange={(event) => { setManual(event.target.value); setUseManual(true); }} />
+          {!supported && <p className="plus-note">{t("shadowingManualHint")}</p>}
+        </div>
+      : <button type="button" className="plus-text-button shadowing-manual-toggle" onClick={() => { setManual(heard || ""); setUseManual(!useManual); }} aria-pressed={useManual}>
+          {useManual ? t("shadowingUseHeard") : t("shadowingManual")}
+        </button>}
     {heard && <p className="plus-note">{t("shadowingHeard")}: {heard}</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {feedback && <div className="tutor-result">
