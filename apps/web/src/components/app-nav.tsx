@@ -16,6 +16,8 @@ export function AppNav({ locale }: { locale: string }) {
       </Link>
       <nav className="nav-links" aria-label={t("navLabel")}>
         <Link href="/learn/listening">{t("studioNav")}</Link>
+        <Link href="/learn/dictation">{t("dictationTitlePage")}</Link>
+        <Link href="/learn/shadowing">{t("speak")}</Link>
         <Link href="/learn/writing">{t("p58Nav")}</Link>
         <Link href="/learn/tutor">{t("tutorTitle")}</Link>
         <Link href="/learn/chat">{t("chatTitle")}</Link>
