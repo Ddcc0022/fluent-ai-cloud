@@ -80,7 +80,7 @@ describe("reading and vocabulary service adapter", () => {
     fetchMock.mockResolvedValueOnce({ ok: true, status: 401, json: async () => ({}) });
     expect((await saveReviewCard("w1")).status).toBe("error");
     expect(fetchMock).toHaveBeenLastCalledWith("/api/v1/vocabulary/cards", expect.objectContaining({
-      method: "POST", credentials: "include",
+      method: "POST", body: JSON.stringify({ vocab_entry_id: "w1" }),
     }));
   });
 
