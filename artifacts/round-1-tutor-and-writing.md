@@ -30,3 +30,21 @@
 - **Render FastAPI** has `autoDeploy: false` in `render.yaml` and no Render API key in this environment → the new `/api/v1/tutor/*` and local writing quick-check are in `main` but not yet live on `fluent-ai-fastapi-free.onrender.com`. A manual redeploy from the Render dashboard (or an API key) is required.
 - **Cloudflare Worker** is deployed manually with wrangler and no Cloudflare credentials are available here → D1 parity routes are in `main` but the live worker still returns 404 for `/api/v1/tutor/*`. Run `npx wrangler deploy` in `deploy/cloudflare-worker` to publish.
 - Still open from the handoff: >357.7M-record corpus ingest, 2.185M audio hours, 390,951 curriculum units, Python ASR/forced alignment, hybrid RAG uploads, WebRTC call mode, QLoRA training (all blocked by free-tier storage/training limits as documented in `Bao-cao-tien-do-du-an-Fluent-AI.docx`).
+
+### 3. Shadowing speech capture (browser)
+- `apps/web/src/lib/shadowing.ts`: vendor-aware `SpeechRecognition` detection + transcript session joining final fragments (Chrome/Edge only; audio never leaves the browser).
+- `apps/web/src/components/learn/shadowing-studio.tsx`: per-segment navigation, record/stop, sends the recognised transcript to `POST /api/v1/tutor/segment/feedback`, shows a grounded word diff + Vietnamese coaching and explicitly labels it as transcript-based (not acoustic phoneme scoring).
+- Wired into `/vi/learn/shadowing` + `/en/learn/shadowing` when a `?lesson=` is selected; vi/en i18n keys + CSS.
+- Tests: `shadowing-studio.test.tsx` (3).
+
+### 4. Worker writing quick-check parity
+- `deploy/cloudflare-worker/index.ts`: the D1 Worker writing quick-check now also returns the deterministic `local_rules` grammar matches/stats instead of `unavailable` (same contract as the core API).
+
+## Verified totals after this round
+- web: 13 test files, 45 tests pass; `tsc --noEmit` clean; `next build` 35 pages (incl. tutor + shadowing).
+- api: 31 pytest pass; new/changed files ruff-clean.
+- commits pushed to `main`: e38e772 (tutor), 192afbe (worker tutor parity), c505497 (writing local_rules), 320df0d (shadowing capture), 29c71ea (worker quick-check parity).
+
+## Deployment note (unchanged)
+- GitHub Pages auto-deploys on push → `/vi/learn/tutor/` and `/vi/learn/shadowing/` return 200.
+- Render FastAPI (`autoDeploy: false`) and the manual `wrangler deploy` Worker still need a manual trigger; no credentials for either are present in this environment.
