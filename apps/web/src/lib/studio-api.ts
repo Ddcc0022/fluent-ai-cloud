@@ -50,9 +50,9 @@ const publicCatalogFetch: StudioHttp = (path, init) => fetch(apiPath(path), {
 });
 export const useLessonList = (http?: StudioHttp) => useStudioResource<LessonList>("/api/v1/lessons?skill=listening&commercial_safe=true", lessonListSchema, [], http ?? publicCatalogFetch);
 export const useListeningLesson = (id: string, http?: StudioHttp) => useStudioResource<ListeningLesson>(`/api/v1/lessons/${encodeURIComponent(id)}`, listeningLessonSchema, [id], http ?? publicCatalogFetch);
-export const readingListPagePath = (topic: string, level: string, offset: number, limit: number) =>
-  `/api/v1/reading?${topic === "any" ? "" : `topic=${encodeURIComponent(topic)}&`}${level === "current" ? "" : `cefr=${encodeURIComponent(level)}&`}commercial_safe=true&limit=${limit}&offset=${offset}`;
-export const useReadingListPage = (topic: string, level: string, offset: number, limit: number, http?: StudioHttp) => useStudioResource(readingListPagePath(topic, level, offset, limit), readingListSchema, [level, topic, offset, limit], http ?? publicCatalogFetch);
+export const readingListPagePath = (topic: string, level: string, offset: number, limit: number, q = "") =>
+  `/api/v1/reading?${topic === "any" ? "" : `topic=${encodeURIComponent(topic)}&`}${level === "current" ? "" : `cefr=${encodeURIComponent(level)}&`}${q.trim() ? `q=${encodeURIComponent(q.trim().slice(0, 80))}&` : ""}commercial_safe=true&limit=${limit}&offset=${offset}`;
+export const useReadingListPage = (topic: string, level: string, offset: number, limit: number, http?: StudioHttp, q = "") => useStudioResource(readingListPagePath(topic, level, offset, limit, q), readingListSchema, [level, topic, offset, limit, q], http ?? publicCatalogFetch);
 /** Fetches only after `enabled` turns true; keeps the first render free of an extra request. */
 export function useStudioResourceWhen<T>(enabled: boolean, path: string, schema: ZodType<T>, dependencies: readonly unknown[], http?: StudioHttp) {
   const [result, setResult] = useState<ServiceResult<T>>({ status: "missing", message: "Not loaded" });
@@ -68,7 +68,9 @@ export function useStudioResourceWhen<T>(enabled: boolean, path: string, schema:
   }, [enabled, path, schema, http, ...dependencies]);
   return { result };
 }
-export const useReadingList = (topic: string, level: string, http?: StudioHttp) => useStudioResource(`/api/v1/reading?${topic === "any" ? "" : `topic=${encodeURIComponent(topic)}&`}${level === "current" ? "" : `cefr=${encodeURIComponent(level)}&`}commercial_safe=true`, readingListSchema, [level, topic], http ?? publicCatalogFetch);
+export const readingListPath = (topic: string, level: string, q = "") =>
+  `/api/v1/reading?${topic === "any" ? "" : `topic=${encodeURIComponent(topic)}&`}${level === "current" ? "" : `cefr=${encodeURIComponent(level)}&`}${q.trim() ? `q=${encodeURIComponent(q.trim().slice(0, 80))}&` : ""}commercial_safe=true`;
+export const useReadingList = (topic: string, level: string, q = "", http?: StudioHttp) => useStudioResource(readingListPath(topic, level, q), readingListSchema, [level, topic, q], http ?? publicCatalogFetch);
 export const useReadingText = (id: string, http?: StudioHttp) => useStudioResource(`/api/v1/reading/${encodeURIComponent(id)}`, readingTextSchema, [id], http ?? publicCatalogFetch);
 export const useReadingQuestions = (id: string, http?: StudioHttp) => useStudioResource<ReadonlyArray<ReadingQuestion>>(`/api/v1/reading/${encodeURIComponent(id)}/questions`, readingQuestionSchema.array().max(20), [id], http ?? publicCatalogFetch);
 export const useVocabularyDeck = (http?: StudioHttp) => useStudioResource("/api/v1/vocabulary/cards?due=true", vocabularyDeckSchema, [], http);
