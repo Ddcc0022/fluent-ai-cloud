@@ -22,6 +22,7 @@ import DataLedgerPage from "./page";
 const ledger = {
   generated_at: "2027-01-01T05:20:26Z", status: "ok", dataset_count: 2,
   confirmed_rows: 3558351648, cloud_rows_stored: 0, upstream_rows_are_metadata: true,
+  group_rows: { text: 3558351648, audio: 12712332, curriculum: 61969015 },
   note: "upstream metadata", source: "Hugging Face datasets-server /size",
   datasets: [
     { key: "fineweb_edu", repo_id: "HuggingFaceFW/fineweb-edu", rows: 3496736741, parquet_bytes: 10358470137499, license: "odc-by", verified_at: "2027-01-01T05:20:26Z", hub_revision: "abc", hub_gated: false },
@@ -39,6 +40,7 @@ describe("verified data ledger page", () => {
     expect(await screen.findByText("HuggingFaceFW/fineweb-edu")).toBeInTheDocument();
     expect(screen.getAllByText(dictionary.vi.dataHonesty).length).toBeGreaterThan(0);
     expect(screen.getByText(dictionary.vi.dataUnverified)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.vi.dataGroupAudio)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       "https://api.example.com/api/v1/data/ledger",
       expect.objectContaining({ credentials: "omit" }),

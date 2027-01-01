@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const ledgerDatasetSchema = z.object({
   key: z.string().max(80),
+  group: z.string().max(20).optional(),
   repo_id: z.string().max(200),
   rows: z.number().int().min(0).nullable(),
   parquet_bytes: z.number().int().min(0),
@@ -17,6 +18,7 @@ export const dataLedgerSchema = z.object({
   status: z.string().max(20),
   dataset_count: z.number().int().min(0),
   confirmed_rows: z.number().int().min(0),
+  group_rows: z.record(z.string(), z.number().int().min(0)).optional(),
   cloud_rows_stored: z.number().int().min(0),
   upstream_rows_are_metadata: z.boolean(),
   note: z.string().max(400),

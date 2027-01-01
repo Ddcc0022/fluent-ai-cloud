@@ -30,6 +30,19 @@ def test_summarize_ledger_totals_and_license_text():
     assert summary["upstream_rows_are_metadata"] is True
     assert summary["dataset_count"] == 2
     assert summary["datasets"][1]["license"] == "cc-by-sa-3.0, gfdl"
+    assert summary["group_rows"]["text"] == 3_496_736_741 + 61_614_907
+
+
+def test_summarize_groups_audio_and_curriculum():
+    payload = {"datasets": [
+        {"key": "a", "repo_id": "x/a", "upstream_num_rows": 100, "group": "audio"},
+        {"key": "b", "repo_id": "x/b", "upstream_num_rows": 50, "group": "curriculum"},
+        {"key": "c", "repo_id": "x/c", "upstream_num_rows": 7},
+    ], "honesty": {}}
+    summary = summarize_ledger(payload)
+    assert summary["group_rows"] == {"audio": 100, "curriculum": 50, "text": 7}
+    assert summary["datasets"][0]["group"] == "audio"
+    assert summary["datasets"][2]["group"] == "text"
 
 
 def test_summarize_handles_missing_or_bad_rows():

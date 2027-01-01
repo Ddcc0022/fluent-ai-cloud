@@ -22,6 +22,7 @@ export default function DataLedgerPage() {
           <div><span>{t("dataStoredRows")}</span><strong>{data.cloud_rows_stored}</strong></div>
           <div><span>{t("dataCheckedAt")}</span><strong className="data-date">{data.generated_at.slice(0, 10)}</strong></div>
         </div>
+        {data.group_rows && <div className="data-groups">{Object.entries(data.group_rows).map(([group, rows]) => <div key={group}><span>{group === "text" ? t("dataGroupText") : group === "audio" ? t("dataGroupAudio") : t("dataGroupCurriculum")}</span><strong>{formatRows(rows)}</strong></div>)}</div>}
         <p className="plus-note">{t("dataHonesty")}</p>
         <p className="plus-note">{t("dataSource")}: {data.source}</p>
       </section>

@@ -35,6 +35,7 @@ def summarize_ledger(payload: dict[str, Any]) -> dict[str, Any]:
     """Shape the ledger for the browser with explicit totals and honesty flags."""
     datasets: list[dict[str, Any]] = []
     confirmed_rows = 0
+    group_rows: dict[str, int] = {}
     for item in payload.get("datasets", [])[:MAX_DATASETS]:
         if not isinstance(item, dict):
             continue
@@ -49,8 +50,12 @@ def summarize_ledger(payload: dict[str, Any]) -> dict[str, Any]:
             license_text = license_value
         else:
             license_text = "not declared"
+        group = str(item.get("group", "text") or "text")[:20]
+        if rows_int is not None:
+            group_rows[group] = group_rows.get(group, 0) + rows_int
         datasets.append({
             "key": str(item.get("key", ""))[:80],
+            "group": group,
             "repo_id": str(item.get("repo_id", ""))[:200],
             "rows": rows_int,
             "parquet_bytes": int(item.get("upstream_num_bytes_parquet_files") or 0),
@@ -65,6 +70,7 @@ def summarize_ledger(payload: dict[str, Any]) -> dict[str, Any]:
         "status": str(payload.get("status", "unknown"))[:20],
         "dataset_count": len(datasets),
         "confirmed_rows": confirmed_rows,
+        "group_rows": group_rows,
         "cloud_rows_stored": int(honesty.get("cloud_rows_verified") or 0),
         "upstream_rows_are_metadata": bool(honesty.get("upstream_rows_are_metadata", True)),
         "note": str(honesty.get("note", ""))[:400],

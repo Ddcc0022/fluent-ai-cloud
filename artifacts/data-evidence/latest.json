@@ -1,10 +1,11 @@
 {
   "cloud_only": true,
   "databases_written": [],
-  "dataset_count": 23,
+  "dataset_count": 31,
   "datasets": [
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/HuggingFaceFW/fineweb-edu",
       "hub_gated": false,
       "hub_license": "odc-by",
@@ -40,10 +41,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceFW/fineweb-edu",
       "upstream_num_bytes_parquet_files": 10358470137499,
       "upstream_num_rows": 3496736741,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/wikimedia/wikipedia",
       "hub_gated": false,
       "hub_license": [
@@ -82,10 +84,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=wikimedia/wikipedia",
       "upstream_num_bytes_parquet_files": 71791889649,
       "upstream_num_rows": 61614907,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/HuggingFaceTB/cosmopedia",
       "hub_gated": false,
       "hub_license": "apache-2.0",
@@ -121,10 +124,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceTB/cosmopedia",
       "upstream_num_bytes_parquet_files": 92200777603,
       "upstream_num_rows": 31064744,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/Open-Orca/OpenOrca",
       "hub_gated": false,
       "hub_license": "mit",
@@ -147,10 +151,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=Open-Orca/OpenOrca",
       "upstream_num_bytes_parquet_files": 4099003689,
       "upstream_num_rows": 4233923,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/HuggingFaceH4/ultrachat_200k",
       "hub_gated": false,
       "hub_license": "mit",
@@ -186,10 +191,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceH4/ultrachat_200k",
       "upstream_num_bytes_parquet_files": 1624049723,
       "upstream_num_rows": 515311,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/OpenAssistant/oasst2",
       "hub_gated": false,
       "hub_license": "apache-2.0",
@@ -225,10 +231,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=OpenAssistant/oasst2",
       "upstream_num_bytes_parquet_files": 66674129,
       "upstream_num_rows": 135174,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/allenai/WildChat-1M",
       "hub_gated": false,
       "hub_license": "odc-by",
@@ -264,10 +271,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=allenai/WildChat-1M",
       "upstream_num_bytes_parquet_files": 3360224054,
       "upstream_num_rows": 837987,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/allenai/tulu-3-sft-mixture",
       "hub_gated": false,
       "hub_license": "odc-by",
@@ -303,10 +311,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=allenai/tulu-3-sft-mixture",
       "upstream_num_bytes_parquet_files": 1412954868,
       "upstream_num_rows": 939343,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/HuggingFaceTB/smoltalk",
       "hub_gated": false,
       "hub_license": null,
@@ -342,10 +351,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceTB/smoltalk",
       "upstream_num_bytes_parquet_files": 4152663295,
       "upstream_num_rows": 2197730,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/Magpie-Align/Magpie-Llama-3.1-Pro-1M-v0.1",
       "hub_gated": false,
       "hub_license": "llama3.1",
@@ -381,10 +391,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=Magpie-Align/Magpie-Llama-3.1-Pro-1M-v0.1",
       "upstream_num_bytes_parquet_files": 2422604005,
       "upstream_num_rows": 1000000,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "audio",
       "hub_api_url": "https://huggingface.co/api/datasets/espnet/yodas3.1",
       "hub_gated": false,
       "hub_license": "cc-by-4.0",
@@ -397,10 +408,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=espnet/yodas3.1",
       "upstream_num_bytes_parquet_files": 51985771470,
       "upstream_num_rows": 4076386,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "audio",
       "hub_api_url": "https://huggingface.co/api/datasets/MLCommons/peoples_speech",
       "hub_gated": false,
       "hub_license": [
@@ -420,10 +432,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=MLCommons/peoples_speech",
       "upstream_num_bytes_parquet_files": 2123656510904,
       "upstream_num_rows": 8051212,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "audio",
       "hub_api_url": "https://huggingface.co/api/datasets/openslr/librispeech_asr",
       "hub_gated": false,
       "hub_license": [
@@ -438,10 +451,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=openslr/librispeech_asr",
       "upstream_num_bytes_parquet_files": 123675340604,
       "upstream_num_rows": 584734,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/HuggingFaceFW/fineweb",
       "hub_gated": false,
       "hub_license": "odc-by",
@@ -454,10 +468,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceFW/fineweb",
       "upstream_num_bytes_parquet_files": 108230522701685,
       "upstream_num_rows": 52453695892,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": 19996349590,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/allenai/c4",
       "hub_gated": false,
       "hub_license": [
@@ -472,10 +487,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=allenai/c4",
       "upstream_num_bytes_parquet_files": 239130440976,
       "upstream_num_rows": 117216380,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/HuggingFaceTB/finemath",
       "hub_gated": false,
       "hub_license": "odc-by",
@@ -488,10 +504,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceTB/finemath",
       "upstream_num_bytes_parquet_files": 149447371427,
       "upstream_num_rows": 48283984,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/tatsu-lab/alpaca",
       "hub_gated": false,
       "hub_license": "cc-by-nc-4.0",
@@ -504,10 +521,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=tatsu-lab/alpaca",
       "upstream_num_bytes_parquet_files": 24246638,
       "upstream_num_rows": 52002,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/argilla/ultrafeedback-binarized-preferences-cleaned",
       "hub_gated": false,
       "hub_license": "mit",
@@ -520,10 +538,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=argilla/ultrafeedback-binarized-preferences-cleaned",
       "upstream_num_bytes_parquet_files": 143257393,
       "upstream_num_rows": 60917,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/HuggingFaceH4/stack-exchange-preferences",
       "hub_gated": false,
       "hub_license": "cc-by-sa-4.0",
@@ -536,10 +555,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceH4/stack-exchange-preferences",
       "upstream_num_bytes_parquet_files": 19674538593,
       "upstream_num_rows": 10807695,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/Open-Orca/SlimOrca",
       "hub_gated": false,
       "hub_license": "mit",
@@ -552,10 +572,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=Open-Orca/SlimOrca",
       "upstream_num_bytes_parquet_files": 465809853,
       "upstream_num_rows": 517982,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/teknium/OpenHermes-2.5",
       "hub_gated": false,
       "hub_license": null,
@@ -568,10 +589,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=teknium/OpenHermes-2.5",
       "upstream_num_bytes_parquet_files": 795216961,
       "upstream_num_rows": 1001551,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/grammarly/coedit",
       "hub_gated": false,
       "hub_license": "apache-2.0",
@@ -584,10 +606,11 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=grammarly/coedit",
       "upstream_num_bytes_parquet_files": 10587423,
       "upstream_num_rows": 70783,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     },
     {
       "estimated_num_rows": null,
+      "group": "text",
       "hub_api_url": "https://huggingface.co/api/datasets/eth-nlped/mathdial",
       "hub_gated": false,
       "hub_license": "cc-by-4.0",
@@ -600,7 +623,150 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=eth-nlped/mathdial",
       "upstream_num_bytes_parquet_files": 3111094,
       "upstream_num_rows": 2861,
-      "verified_at": "2027-01-01T07:47:31.677390Z"
+      "verified_at": "2027-01-01T07:53:02.068273Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "group": "curriculum",
+      "hub_api_url": "https://huggingface.co/api/datasets/ehovy/race",
+      "hub_gated": false,
+      "hub_license": [
+        "other"
+      ],
+      "hub_revision": "2fec9fd81f1dc971569a9b729c43f2f0e6436637",
+      "key": "race",
+      "repo_id": "ehovy/race",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=ehovy/race",
+      "upstream_num_bytes_parquet_files": 83033123,
+      "upstream_num_rows": 195374,
+      "verified_at": "2027-01-01T07:53:02.068273Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "group": "curriculum",
+      "hub_api_url": "https://huggingface.co/api/datasets/rajpurkar/squad_v2",
+      "hub_gated": false,
+      "hub_license": [
+        "cc-by-sa-4.0"
+      ],
+      "hub_revision": "3ffb306f725f7d2ce8394bc1873b24868140c412",
+      "key": "squad_v2",
+      "repo_id": "rajpurkar/squad_v2",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=rajpurkar/squad_v2",
+      "upstream_num_bytes_parquet_files": 17720493,
+      "upstream_num_rows": 142192,
+      "verified_at": "2027-01-01T07:53:02.068273Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "group": "curriculum",
+      "hub_api_url": "https://huggingface.co/api/datasets/mispeech/speechocean762",
+      "hub_gated": false,
+      "hub_license": "apache-2.0",
+      "hub_revision": "06385584fad212b26134c656fdd3ccf9f093f33e",
+      "key": "speechocean762",
+      "repo_id": "mispeech/speechocean762",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=mispeech/speechocean762",
+      "upstream_num_bytes_parquet_files": 644387157,
+      "upstream_num_rows": 5000,
+      "verified_at": "2027-01-01T07:53:02.068273Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "group": "curriculum",
+      "hub_api_url": "https://huggingface.co/api/datasets/UniversalCEFR/cambridge_exams_en",
+      "hub_gated": false,
+      "hub_license": "cc-by-nc-sa-4.0",
+      "hub_revision": "27cb64a28f823e56638a5b029f3716e438311168",
+      "key": "cefr_cambridge_en",
+      "repo_id": "UniversalCEFR/cambridge_exams_en",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=UniversalCEFR/cambridge_exams_en",
+      "upstream_num_bytes_parquet_files": 628777,
+      "upstream_num_rows": 331,
+      "verified_at": "2027-01-01T07:53:02.068273Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "group": "curriculum",
+      "hub_api_url": "https://huggingface.co/api/datasets/UniversalCEFR/elg_cefr_en",
+      "hub_gated": false,
+      "hub_license": "cc-by-nc-4.0",
+      "hub_revision": "5bcca039738fa3e611847964741234b73405718d",
+      "key": "cefr_elg_en",
+      "repo_id": "UniversalCEFR/elg_cefr_en",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=UniversalCEFR/elg_cefr_en",
+      "upstream_num_bytes_parquet_files": 1008081,
+      "upstream_num_rows": 712,
+      "verified_at": "2027-01-01T07:53:02.068273Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "group": "curriculum",
+      "hub_api_url": "https://huggingface.co/api/datasets/UniversalCEFR/cefr_sp_en",
+      "hub_gated": false,
+      "hub_license": "cc-by-nc-sa-4.0",
+      "hub_revision": "b78901348bda9f5a823cd3da1f3fcb2dcc6c5725",
+      "key": "cefr_sp_en",
+      "repo_id": "UniversalCEFR/cefr_sp_en",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=UniversalCEFR/cefr_sp_en",
+      "upstream_num_bytes_parquet_files": 542375,
+      "upstream_num_rows": 10004,
+      "verified_at": "2027-01-01T07:53:02.068273Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "group": "curriculum",
+      "hub_api_url": "https://huggingface.co/api/datasets/UniversalCEFR/icle500_en",
+      "hub_gated": false,
+      "hub_license": "cc-by-nc-4.0",
+      "hub_revision": "4230a70c3075c2f9cbde55420d8d29cedb875f89",
+      "key": "cefr_icle500_en",
+      "repo_id": "UniversalCEFR/icle500_en",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=UniversalCEFR/icle500_en",
+      "upstream_num_bytes_parquet_files": 976931,
+      "upstream_num_rows": 495,
+      "verified_at": "2027-01-01T07:53:02.068273Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "group": "curriculum",
+      "hub_api_url": "https://huggingface.co/api/datasets/wikimedia/wikipedia",
+      "hub_gated": false,
+      "hub_license": [
+        "cc-by-sa-3.0",
+        "gfdl"
+      ],
+      "hub_revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+      "key": "simple_wikipedia",
+      "repo_id": "wikimedia/wikipedia",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=wikimedia/wikipedia",
+      "upstream_num_bytes_parquet_files": 71791889649,
+      "upstream_num_rows": 241787,
+      "verified_at": "2027-01-01T07:53:02.068273Z"
     }
   ],
   "errors": [
@@ -610,7 +776,7 @@
       "url": "https://datasets-server.huggingface.co/rows?dataset=Open-Orca/OpenOrca&config=default&split=train&offset=0&length=2"
     }
   ],
-  "generated_at": "2027-01-01T07:47:31.677390Z",
+  "generated_at": "2027-01-01T07:53:02.068273Z",
   "honesty": {
     "cloud_rows_verified": 0,
     "note": "Counts are upstream dataset-server metadata; no rows were stored in Neon or D1.",

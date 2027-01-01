@@ -31,6 +31,8 @@ class DatasetSpec:
     sample_config: str | None = None
     sample_split: str | None = None
     sample_rows: int = 2
+    group: str = "text"
+    scope_config: bool = False
 
 
 DATASETS: tuple[DatasetSpec, ...] = (
@@ -53,9 +55,9 @@ DATASETS: tuple[DatasetSpec, ...] = (
     # Audio and auxiliary text sources named in the project specification
     # (Danh Mục 2 audio catalog + supplementary corpora). Counts are the same
     # upstream metadata the /size endpoint reports; hours are NOT derived here.
-    DatasetSpec("yodas3", "espnet/yodas3.1", None, None, 0),
-    DatasetSpec("peoples_speech", "MLCommons/peoples_speech", None, None, 0),
-    DatasetSpec("librispeech_asr", "openslr/librispeech_asr", None, None, 0),
+    DatasetSpec("yodas3", "espnet/yodas3.1", None, None, 0, group="audio"),
+    DatasetSpec("peoples_speech", "MLCommons/peoples_speech", None, None, 0, group="audio"),
+    DatasetSpec("librispeech_asr", "openslr/librispeech_asr", None, None, 0, group="audio"),
     DatasetSpec("fineweb_full", "HuggingFaceFW/fineweb", None, None, 0),
     DatasetSpec("c4", "allenai/c4", None, None, 0),
     DatasetSpec("finemath", "HuggingFaceTB/finemath", None, None, 0),
@@ -68,6 +70,22 @@ DATASETS: tuple[DatasetSpec, ...] = (
     DatasetSpec("openhermes", "teknium/OpenHermes-2.5", None, None, 0),
     DatasetSpec("coedit", "grammarly/coedit", None, None, 0),
     DatasetSpec("mathdial", "eth-nlped/mathdial", None, None, 0),
+    # Curriculum / assessment sources from the specification (Danh Mục 3):
+    # these are lesson-bank seed inputs, counted by upstream rows only.
+    DatasetSpec("race", "ehovy/race", None, None, 0, group="curriculum"),
+    DatasetSpec("squad_v2", "rajpurkar/squad_v2", None, None, 0, group="curriculum"),
+    DatasetSpec("speechocean762", "mispeech/speechocean762", None, None, 0, group="curriculum"),
+    DatasetSpec(
+        "cefr_cambridge_en", "UniversalCEFR/cambridge_exams_en", None, None, 0,
+        group="curriculum",
+    ),
+    DatasetSpec("cefr_elg_en", "UniversalCEFR/elg_cefr_en", None, None, 0, group="curriculum"),
+    DatasetSpec("cefr_sp_en", "UniversalCEFR/cefr_sp_en", None, None, 0, group="curriculum"),
+    DatasetSpec("cefr_icle500_en", "UniversalCEFR/icle500_en", None, None, 0, group="curriculum"),
+    DatasetSpec(
+        "simple_wikipedia", "wikimedia/wikipedia", "20231101.simple", "train", 0,
+        group="curriculum", scope_config=True,
+    ),
 )
 
 
@@ -191,6 +209,18 @@ def _sample_rows(
         raise
 
 
+def _scoped_rows(spec: DatasetSpec, size: dict[str, Any], dataset_size: dict[str, Any]) -> int:
+    """Config-scoped row total when a spec pins a config, else the dataset total."""
+    total = int(dataset_size.get("num_rows", 0) or 0)
+    if not spec.sample_config or not spec.scope_config:
+        return total
+    configs = size.get("size", {}).get("configs", [])
+    for item in configs if isinstance(configs, list) else []:
+        if isinstance(item, dict) and item.get("config") == spec.sample_config:
+            value = item.get("num_rows")
+            return int(value) if isinstance(value, (int, float)) and value >= 0 else total
+    return total
+
 def build_report(
     *,
     datasets: tuple[DatasetSpec, ...] = DATASETS,
@@ -228,10 +258,11 @@ def build_report(
                 {
                     "key": spec.key,
                     "repo_id": spec.repo_id,
+                    "group": spec.group,
                     "size_api_url": size_url,
                     "hub_api_url": hub_url,
                     "verified_at": now,
-                    "upstream_num_rows": int(dataset_size.get("num_rows", 0) or 0),
+                    "upstream_num_rows": _scoped_rows(spec, size, dataset_size),
                     "upstream_num_bytes_parquet_files": int(
                         dataset_size.get("num_bytes_parquet_files", 0) or 0
                     ),

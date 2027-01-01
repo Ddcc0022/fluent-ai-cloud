@@ -157,6 +157,9 @@ const vi = {
   dataRevision: "Phiên bản",
   dataGated: "cần cấp quyền truy cập",
   dataUnverified: "chưa xác minh",
+  dataGroupText: "Văn bản & hội thoại",
+  dataGroupAudio: "Âm thanh",
+  dataGroupCurriculum: "Giáo trình & đề kiểm tra",
 };
 const en: typeof vi = {
   welcome: "English, with room to grow.",
@@ -317,6 +320,9 @@ const en: typeof vi = {
   dataRevision: "Revision",
   dataGated: "access-gated",
   dataUnverified: "unverified",
+  dataGroupText: "Text & dialogue",
+  dataGroupAudio: "Audio",
+  dataGroupCurriculum: "Curriculum & exams",
 };
 const messages = { vi, en };
 export default messages;
