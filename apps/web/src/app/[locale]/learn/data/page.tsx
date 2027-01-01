@@ -26,6 +26,14 @@ export default function DataLedgerPage() {
         <p className="plus-note">{t("dataHonesty")}</p>
         <p className="plus-note">{t("dataSource")}: {data.source}</p>
       </section>
+      {data.audio_hours && <section className="plus-panel data-audio"><p className="learn-section-label">01b / {t("dataAudioTitle")}</p><h2>{t("dataAudioTitle")}</h2>
+        <div className="plus-metrics">
+          <div><span>{t("dataAudioMeasured")}</span><strong>{formatRows(Math.round(data.audio_hours.measured_hours))} h</strong></div>
+          <div><span>{t("dataAudioClaimed")}</span><strong>{formatRows(data.audio_hours.claimed_by_spec.yodas_v3_hours ?? 0)} h</strong></div>
+        </div>
+        <ul className="data-dataset-list">{data.audio_hours.measurements.map((item) => <li key={item.dataset}><div className="data-dataset-head"><strong>{item.dataset}</strong><StoreBadge tone="sun">{Math.round(item.estimated_hours)} h</StoreBadge></div><p>{item.configs_counted} / {item.configs_counted + item.configs_missing} configs · {formatRows(item.rows_counted)} rows</p></li>)}</ul>
+        <p className="plus-note">{data.audio_hours.caveat}</p>
+      </section>}
       <section className="plus-panel data-table"><p className="learn-section-label">02 / {t("dataTable")}</p><h2>{t("dataTable")}</h2>
         <ul className="data-dataset-list">{data.datasets.map((item) => <li key={item.key}>
           <div className="data-dataset-head"><strong>{item.repo_id}</strong><StoreBadge tone={item.rows === null ? "sun" : "mint"}>{item.rows === null ? t("dataUnverified") : formatRows(item.rows)}</StoreBadge></div>

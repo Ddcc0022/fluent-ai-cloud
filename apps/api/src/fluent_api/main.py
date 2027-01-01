@@ -24,6 +24,7 @@ from fluent_api.auth import (
     set_refresh_cookie,
 )
 from fluent_api.config import Settings, get_settings
+from fluent_api.data_ledger_routes import register_data_ledger_routes
 from fluent_api.db import create_engine, create_sessionmaker, db_size_bytes
 from fluent_api.gateway import register_gateway_routes
 from fluent_api.models import (
@@ -55,7 +56,6 @@ from fluent_api.schemas import (
 )
 from fluent_api.studios import register_studio_routes
 from fluent_api.tutor_routes import register_tutor_routes
-from fluent_api.data_ledger_routes import register_data_ledger_routes
 
 
 def build_app(

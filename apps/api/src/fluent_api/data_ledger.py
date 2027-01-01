@@ -14,6 +14,9 @@ from typing import Any
 DEFAULT_EVIDENCE_PATH = (
     Path(__file__).resolve().parents[4] / "artifacts" / "data-evidence" / "latest.json"
 )
+DEFAULT_AUDIO_HOURS_PATH = (
+    Path(__file__).resolve().parents[4] / "artifacts" / "data-evidence" / "audio-hours.json"
+)
 
 MAX_DATASETS = 60
 
@@ -76,4 +79,46 @@ def summarize_ledger(payload: dict[str, Any]) -> dict[str, Any]:
         "note": str(honesty.get("note", ""))[:400],
         "datasets": datasets,
         "source": "Hugging Face datasets-server /size + Hub API (public metadata only)",
+    }
+
+
+def load_audio_hours(path: Path | None = None) -> dict[str, Any] | None:
+    """Return the optional audio-hours measurement document, or None."""
+    target = path or DEFAULT_AUDIO_HOURS_PATH
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or not isinstance(payload.get("measurements"), list):
+        return None
+    return payload
+
+
+def summarize_audio_hours(payload: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Compact, honest audio-hours block for the ledger response."""
+    if not payload:
+        return None
+    measurements: list[dict[str, Any]] = []
+    total_hours = 0.0
+    for item in payload.get("measurements", [])[:10]:
+        if not isinstance(item, dict):
+            continue
+        hours = item.get("estimated_hours")
+        hours_value = float(hours) if isinstance(hours, (int, float)) and hours >= 0 else 0.0
+        total_hours += hours_value
+        measurements.append({
+            "dataset": str(item.get("dataset", ""))[:120],
+            "estimated_hours": round(hours_value, 1),
+            "rows_counted": int(item.get("rows_counted") or 0),
+            "configs_counted": int(item.get("configs_counted") or 0),
+            "configs_missing": int(item.get("configs_missing") or 0),
+        })
+    claimed = payload.get("claimed_by_spec") if isinstance(payload.get("claimed_by_spec"), dict) else {}
+    return {
+        "measured_hours": round(total_hours, 1),
+        "measurements": measurements,
+        "claimed_by_spec": {str(k): int(v) for k, v in list(claimed.items())[:6]
+                            if isinstance(v, (int, float))},
+        "caveat": str(payload.get("caveat", ""))[:400],
+        "note": str(payload.get("note", ""))[:400],
     }

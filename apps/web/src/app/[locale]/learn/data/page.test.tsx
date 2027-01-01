@@ -24,6 +24,7 @@ const ledger = {
   confirmed_rows: 3558351648, cloud_rows_stored: 0, upstream_rows_are_metadata: true,
   group_rows: { text: 3558351648, audio: 12712332, curriculum: 61969015 },
   note: "upstream metadata", source: "Hugging Face datasets-server /size",
+  audio_hours: { measured_hours: 1066.6, measurements: [{ dataset: "espnet/yodas3.1", estimated_hours: 1066.6, rows_counted: 4076191, configs_counted: 88, configs_missing: 15 }], claimed_by_spec: { yodas_v3_hours: 1100000 }, caveat: "upstream paper claim", note: "not stored" },
   datasets: [
     { key: "fineweb_edu", repo_id: "HuggingFaceFW/fineweb-edu", rows: 3496736741, parquet_bytes: 10358470137499, license: "odc-by", verified_at: "2027-01-01T05:20:26Z", hub_revision: "abc", hub_gated: false },
     { key: "wiki", repo_id: "wikimedia/wikipedia", rows: null, parquet_bytes: 0, license: "cc-by-sa-3.0", verified_at: "2027-01-01T05:20:26Z", hub_revision: "", hub_gated: true },
@@ -40,6 +41,7 @@ describe("verified data ledger page", () => {
     expect(await screen.findByText("HuggingFaceFW/fineweb-edu")).toBeInTheDocument();
     expect(screen.getAllByText(dictionary.vi.dataHonesty).length).toBeGreaterThan(0);
     expect(screen.getByText(dictionary.vi.dataUnverified)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.vi.dataAudioTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.vi.dataGroupAudio)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       "https://api.example.com/api/v1/data/ledger",

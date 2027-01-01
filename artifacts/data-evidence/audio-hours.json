@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "generated_at": "2027-01-01T08:44:37.004359+00:00",
+  "note": "Estimated audio hours from public datasets-server statistics only; not a stored total.",
+  "measurements": [
+    {
+      "dataset": "espnet/yodas3.1",
+      "configs_counted": 88,
+      "configs_missing": 15,
+      "rows_counted": 4076191,
+      "estimated_hours": 1066.6,
+      "note": "Estimated from datasets-server length statistics (ms); not a stored total."
+    }
+  ],
+  "claimed_by_spec": {
+    "yodas_v3_hours": 1100000,
+    "total_audio_hours": 2185056,
+    "commercial_safe_audio_hours": 2083356
+  },
+  "caveat": "The YODAS datasets-server metadata exposes about 4.07M rows (~1.07k hours); the 1.1M-hour figure is the upstream paper claim, not what the public metadata shows."
+}

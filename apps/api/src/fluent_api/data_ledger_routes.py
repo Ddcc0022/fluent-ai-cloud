@@ -3,7 +3,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from fluent_api.data_ledger import load_evidence, summarize_ledger
+from fluent_api.data_ledger import (
+    load_audio_hours,
+    load_evidence,
+    summarize_audio_hours,
+    summarize_ledger,
+)
 
 
 def register_data_ledger_routes(app) -> None:
@@ -17,6 +22,8 @@ def register_data_ledger_routes(app) -> None:
         payload = load_evidence()
         if payload is None:
             raise HTTPException(status_code=503, detail="Dataset evidence has not been generated")
-        return summarize_ledger(payload)
+        summary = summarize_ledger(payload)
+        summary["audio_hours"] = summarize_audio_hours(load_audio_hours())
+        return summary
 
     app.include_router(router)

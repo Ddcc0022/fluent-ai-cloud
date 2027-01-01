@@ -13,6 +13,16 @@ export const ledgerDatasetSchema = z.object({
 });
 export type LedgerDataset = z.infer<typeof ledgerDatasetSchema>;
 
+export const audioHoursSchema = z.object({
+  measured_hours: z.number().min(0).max(10_000_000),
+  measurements: z.array(z.object({
+    dataset: z.string().max(120), estimated_hours: z.number().min(0), rows_counted: z.number().int().min(0),
+    configs_counted: z.number().int().min(0), configs_missing: z.number().int().min(0),
+  })).max(10),
+  claimed_by_spec: z.record(z.string(), z.number().int().min(0)),
+  caveat: z.string().max(400), note: z.string().max(400),
+});
+
 export const dataLedgerSchema = z.object({
   generated_at: z.string().max(40),
   status: z.string().max(20),
@@ -24,5 +34,6 @@ export const dataLedgerSchema = z.object({
   note: z.string().max(400),
   source: z.string().max(200),
   datasets: z.array(ledgerDatasetSchema).max(60),
+  audio_hours: audioHoursSchema.nullable().optional(),
 });
 export type DataLedger = z.infer<typeof dataLedgerSchema>;

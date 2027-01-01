@@ -160,6 +160,9 @@ const vi = {
   dataGroupText: "Văn bản & hội thoại",
   dataGroupAudio: "Âm thanh",
   dataGroupCurriculum: "Giáo trình & đề kiểm tra",
+  dataAudioTitle: "Âm thanh đã đo được",
+  dataAudioMeasured: "Giờ đo được (ước tính)",
+  dataAudioClaimed: "Số giờ trong đặc tả",
   readingLoadMore: "Tải thêm bài đọc",
   readingShown: "Đã hiển thị",
 };
@@ -325,6 +328,9 @@ const en: typeof vi = {
   dataGroupText: "Text & dialogue",
   dataGroupAudio: "Audio",
   dataGroupCurriculum: "Curriculum & exams",
+  dataAudioTitle: "Audio hours measured",
+  dataAudioMeasured: "Measured hours (estimated)",
+  dataAudioClaimed: "Hours claimed in spec",
   readingLoadMore: "Load more readings",
   readingShown: "Shown",
 };

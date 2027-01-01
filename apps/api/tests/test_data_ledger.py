@@ -92,3 +92,19 @@ async def test_ledger_route_reports_503_without_evidence(monkeypatch, tmp_path):
     finally:
         await client.aclose()
         await engine.dispose()
+
+
+def test_summarize_audio_hours_reports_measured_and_claimed():
+    from fluent_api.data_ledger import summarize_audio_hours
+    payload = {
+        "measurements": [{"dataset": "espnet/yodas3.1", "estimated_hours": 1066.6,
+                         "rows_counted": 4076191, "configs_counted": 88, "configs_missing": 15}],
+        "claimed_by_spec": {"yodas_v3_hours": 1100000},
+        "caveat": "upstream paper claim",
+        "note": "not a stored total",
+    }
+    summary = summarize_audio_hours(payload)
+    assert summary["measured_hours"] == 1066.6
+    assert summary["claimed_by_spec"]["yodas_v3_hours"] == 1100000
+    assert "paper claim" in summary["caveat"]
+    assert summarize_audio_hours(None) is None
