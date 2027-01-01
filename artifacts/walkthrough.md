@@ -41,3 +41,11 @@ Real large-scale curriculum/AI ingestion, RAG uploads, model speech/voice/
 writing deep grading, QLoRA training, sub-600 ms latency, continuous 24/7
 operation, and the full Browser Subagent E2E journey remain unverified. Do not
 treat this document or CI contract tests as completion evidence for those.
+
+## Round 7 (2026-01-01) — Prompt-build-web-ai-full P0–P3 implemented
+- Zero-storage catalog: 30 Simple Wikipedia lessons (CC BY-SA 3.0) + 467 CEFR words (Apache-2.0) seeded to D1 and Neon (D1 reading total 530, lessons 533, segments 711, vocab 1067).
+- AI Chatbot /learn/chat + POST /api/v1/chat/stream SSE with real Gemini (engine=llm:gemini-free, vailable_llm=true) via FastAPI (Singapore); Worker HK colo proxies to FastAPI /api/v1/chat/nonstream with shared internal X-Worker-Proxy token because Gemini rejects HK location (400). Fallback scripted:socratic-v1 remains when model unavailable.
+- Dictation studio /learn/dictation, shadowing SpeechRecognition, browser local_rules writing fallback.
+- Speech recognize/feedback routes (honest vailable:false no ASR model), AI Call push-to-talk page; no fake scores or TTFB.
+- Worker P0: /api/v1/healthz, /api/v1/data/ledger, alias POST /api/v1/placement/submit, per-user AI rate limit (20 req/min -> 429).
+- Live verified: main de9bf65, CI 9/9 + Pages deploy success, Worker version 40a05387-925b-4311-b7cc-0696e9d38c7a, FastAPI Render env GOOGLE_API_KEY + WORKER_PROXY_TOKEN set.

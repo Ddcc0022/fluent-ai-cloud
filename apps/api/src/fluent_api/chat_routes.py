@@ -9,6 +9,7 @@ The API key is used only in the ``x-goog-api-key`` header and is never logged.
 from __future__ import annotations
 
 import json
+import secrets
 from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -63,7 +64,7 @@ def _payload(
             "temperature": 0.7,
             "maxOutputTokens": 320,
             "candidateCount": 1,
-            "thinkingConfig": {"thinkingBudget": 0},
+            
         },
     }
 
@@ -195,5 +196,35 @@ def register_chat_routes(app, *, account_dep, limit_dep, settings, client_dep) -
             media_type="text/event-stream; charset=utf-8",
             headers=sse_response_headers(),
         )
+
+    @router.post("/api/v1/chat/nonstream")
+    async def chat_nonstream(
+        payload: ChatStreamIn,
+        request: Request,
+        client: AsyncClient = client_marker,
+    ) -> dict[str, object]:
+        """Same engine decision as /chat/stream but a single JSON reply.
+
+        Used by the Cloudflare Worker when Gemini rejects its colo location
+        (HK 400 user location not supported); Worker keeps its own D1 history.
+        """
+        supplied = (request.headers.get("x-worker-proxy") or "").strip()
+        expected = settings.worker_proxy_token
+        if not expected or not secrets.compare_digest(supplied, expected):
+            raise HTTPException(status_code=401, detail="Worker proxy token required")
+        origin = request.headers.get("origin")
+        if origin and origin.rstrip("/") != settings.web_origin.rstrip("/"):
+            raise HTTPException(status_code=403, detail="Origin is not allowed")
+        history = tuple((item.role, item.content) for item in payload.history)
+        answer = await gemini_answer(
+            client, key=settings.google_api_key, model=settings.gemini_model,
+            message=payload.message, history=history, cefr=payload.cefr, topic=payload.topic,
+        )
+        if answer:
+            return {"reply": answer, "engine": LLM_ENGINE, "available_llm": True}
+        return {
+            "reply": scripted_reply(payload.message, history, payload.cefr, payload.topic),
+            "engine": SCRIPTED_ENGINE, "available_llm": False,
+        }
 
     app.include_router(router)
