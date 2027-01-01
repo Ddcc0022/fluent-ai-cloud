@@ -40,7 +40,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceFW/fineweb-edu",
       "upstream_num_bytes_parquet_files": 10358470137499,
       "upstream_num_rows": 3496736741,
-      "verified_at": "2027-01-01T04:57:16.240482Z"
+      "verified_at": "2027-01-01T05:20:26.403308Z"
     },
     {
       "estimated_num_rows": null,
@@ -82,7 +82,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=wikimedia/wikipedia",
       "upstream_num_bytes_parquet_files": 71791889649,
       "upstream_num_rows": 61614907,
-      "verified_at": "2027-01-01T04:57:16.240482Z"
+      "verified_at": "2027-01-01T05:20:26.403308Z"
     },
     {
       "estimated_num_rows": null,
@@ -121,7 +121,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceTB/cosmopedia",
       "upstream_num_bytes_parquet_files": 92200777603,
       "upstream_num_rows": 31064744,
-      "verified_at": "2027-01-01T04:57:16.240482Z"
+      "verified_at": "2027-01-01T05:20:26.403308Z"
     },
     {
       "estimated_num_rows": null,
@@ -147,7 +147,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=Open-Orca/OpenOrca",
       "upstream_num_bytes_parquet_files": 4099003689,
       "upstream_num_rows": 4233923,
-      "verified_at": "2027-01-01T04:57:16.240482Z"
+      "verified_at": "2027-01-01T05:20:26.403308Z"
     },
     {
       "estimated_num_rows": null,
@@ -186,7 +186,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceH4/ultrachat_200k",
       "upstream_num_bytes_parquet_files": 1624049723,
       "upstream_num_rows": 515311,
-      "verified_at": "2027-01-01T04:57:16.240482Z"
+      "verified_at": "2027-01-01T05:20:26.403308Z"
     },
     {
       "estimated_num_rows": null,
@@ -225,7 +225,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=OpenAssistant/oasst2",
       "upstream_num_bytes_parquet_files": 66674129,
       "upstream_num_rows": 135174,
-      "verified_at": "2027-01-01T04:57:16.240482Z"
+      "verified_at": "2027-01-01T05:20:26.403308Z"
     },
     {
       "estimated_num_rows": null,
@@ -264,7 +264,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=allenai/WildChat-1M",
       "upstream_num_bytes_parquet_files": 3360224054,
       "upstream_num_rows": 837987,
-      "verified_at": "2027-01-01T04:57:16.240482Z"
+      "verified_at": "2027-01-01T05:20:26.403308Z"
     },
     {
       "estimated_num_rows": null,
@@ -303,7 +303,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=allenai/tulu-3-sft-mixture",
       "upstream_num_bytes_parquet_files": 1412954868,
       "upstream_num_rows": 939343,
-      "verified_at": "2027-01-01T04:57:16.240482Z"
+      "verified_at": "2027-01-01T05:20:26.403308Z"
     },
     {
       "estimated_num_rows": null,
@@ -342,7 +342,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceTB/smoltalk",
       "upstream_num_bytes_parquet_files": 4152663295,
       "upstream_num_rows": 2197730,
-      "verified_at": "2027-01-01T04:57:16.240482Z"
+      "verified_at": "2027-01-01T05:20:26.403308Z"
     },
     {
       "estimated_num_rows": null,
@@ -381,7 +381,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=Magpie-Align/Magpie-Llama-3.1-Pro-1M-v0.1",
       "upstream_num_bytes_parquet_files": 2422604005,
       "upstream_num_rows": 1000000,
-      "verified_at": "2027-01-01T04:57:16.240482Z"
+      "verified_at": "2027-01-01T05:20:26.403308Z"
     }
   ],
   "errors": [
@@ -391,7 +391,7 @@
       "url": "https://datasets-server.huggingface.co/rows?dataset=Open-Orca/OpenOrca&config=default&split=train&offset=0&length=2"
     }
   ],
-  "generated_at": "2027-01-01T04:57:16.240482Z",
+  "generated_at": "2027-01-01T05:20:26.403308Z",
   "honesty": {
     "cloud_rows_verified": 0,
     "note": "Counts are upstream dataset-server metadata; no rows were stored in Neon or D1.",
