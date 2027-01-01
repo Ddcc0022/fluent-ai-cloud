@@ -171,6 +171,62 @@ function gradeDictation(reference: string, submitted: string) {
   return { score, difference: parts.slice(0, 600), feedback: feedback.slice(0, 20) };
 }
 
+// P0 public health/data-ledger metadata. D1 has no dataset_evidence table in
+// the free preview database, so this is the checked-in evidence snapshot.
+const DATA_LEDGER = {
+  confirmed_rows: 56_244_294_134,
+  dataset_count: 31,
+  cloud_rows_stored: 0,
+  generated_at: "2027-01-01T07:53:02.068273Z",
+  source: "Hugging Face datasets-server /size + Hub API (public metadata only)",
+  group_rows: { text: 56_230_985_907, audio: 12_712_332, curriculum: 595_895 },
+  audio_hours: {
+    measured_hours: 1_066.6,
+    measurements: [{
+      dataset: "espnet/yodas3.1",
+      estimated_hours: 1_066.6,
+      rows_counted: 4_076_191,
+      configs_counted: 88,
+      configs_missing: 15,
+    }],
+    claimed_by_spec: {
+      yodas_v3_hours: 1_100_000,
+      total_audio_hours: 2_185_056,
+      commercial_safe_audio_hours: 2_083_356,
+    },
+    caveat: "The YODAS datasets-server metadata exposes about 4.07M rows (~1.07k hours); the 1.1M-hour figure is the upstream paper claim, not what the public metadata shows.",
+    note: "Estimated audio hours from public datasets-server statistics only; not a stored total.",
+  },
+} as const;
+
+// Bounded in-memory per-user limiter for AI routes. Isolates are ephemeral;
+// the limit resets when an isolate is recycled or after the 60s window.
+const AI_RATE_LIMIT = 20;
+const aiRateWindows = new Map<string, number[]>();
+function isAiRoute(path: string): boolean {
+  return ["/api/v1/chat/", "/api/v1/tutor/", "/api/v1/writing/", "/api/v1/speech/", "/api/v1/rag/", "/api/v1/voice/"]
+    .some((prefix) => path.startsWith(prefix));
+}
+function checkAiRateLimit(userId: string): { ok: true } | { ok: false; retryAfter: number } {
+  const now = Date.now();
+  const cutoff = now - 60_000;
+  let recent = aiRateWindows.get(userId) ?? [];
+  recent = recent.filter((stamp) => stamp > cutoff);
+  if (recent.length >= AI_RATE_LIMIT) {
+    aiRateWindows.set(userId, recent);
+    return { ok: false, retryAfter: Math.max(1, Math.ceil((recent[0]! + 60_000 - now) / 1000)) };
+  }
+  recent.push(now);
+  aiRateWindows.set(userId, recent);
+  // Opportunistic eviction keeps the map bounded under long-lived isolates.
+  if (aiRateWindows.size > 2_000) {
+    for (const [key, stamps] of aiRateWindows) {
+      if (!stamps.length || stamps[stamps.length - 1]! <= cutoff) aiRateWindows.delete(key);
+    }
+  }
+  return { ok: true };
+}
+
 const serviceNames = ["writing", "speech", "voice", "rag"] as const;
 type GatewayService = typeof serviceNames[number];
 const unavailable = (service: GatewayService, code = "not_configured") => ({
@@ -416,9 +472,12 @@ export default {
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     };
     try {
-      if (request.method === "GET" && path === "/healthz") {
+      if (request.method === "GET" && (path === "/healthz" || path === "/api/v1/healthz")) {
         const db = await env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>();
         return finish(json({ status: "ok", database: db?.ok === 1 ? "connected" : "unavailable", provider: "cloudflare-d1", api_surface: "prompt-1-minimal+reading-vocab" }));
+      }
+      if (request.method === "GET" && path === "/api/v1/data/ledger") {
+        return finish(json(DATA_LEDGER));
       }
       if (request.method === "POST" && path === "/api/v1/auth/register") {
         const body = await readJson(request);
@@ -470,6 +529,15 @@ export default {
         return finish(new Response(null, { status: 204, headers: { "Set-Cookie": "fluent_refresh=; HttpOnly; SameSite=None; Path=/; Max-Age=0; Secure" } }));
       }
       const userId = await owner(request, env);
+      if (userId && isAiRoute(path)) {
+        const limit = checkAiRateLimit(userId);
+        if (!limit.ok) {
+          return finish(json({ error: { code: "rate_limited", message: "Too many AI requests; retry later" } }, {
+            status: 429,
+            headers: { "Retry-After": String(limit.retryAfter) },
+          }));
+        }
+      }
       if (path.startsWith("/api/v1/privacy/") && !userId) {
         return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
       }
@@ -556,7 +624,8 @@ export default {
         const q = QUESTIONS[index]!;
         return json({ question: { id: q.id, level: q.level, prompt: q.prompt, choices: q.choices }, position: index + 1, total: QUESTIONS.length });
       }
-      if (path === "/api/v1/placement/answers" && request.method === "PATCH") {
+      if ((path === "/api/v1/placement/answers" && request.method === "PATCH")
+          || (path === "/api/v1/placement/submit" && request.method === "POST")) {
         const body = await readJson(request);
         const q = QUESTIONS.find((item) => item.id === body?.question_id);
         const choice = body?.choice;
