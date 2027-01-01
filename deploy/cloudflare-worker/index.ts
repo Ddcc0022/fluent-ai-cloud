@@ -193,6 +193,191 @@ const QUESTIONS = [
   { id: "c2-idiom", level: "C2", prompt: "The new evidence barely scratches the surface of the ___ issue.", choices: ["perennial", "routine", "carefree"], answer: 0 },
 ];
 
+// --- Grounded AI tutor helpers (deterministic; mirrors apps/api fluent_api/ai_tutor.py) ---
+type TutorToken = { surface: string; lower: string; start: number; end: number; kind: "word" | "number" | "punct" };
+function tutorTokenize(text: string): TutorToken[] {
+  const tokens: TutorToken[] = [];
+  let position = 0;
+  const pattern = /[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*|\s+|[^\w\s]/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    const chunk = match[0];
+    if (/^\s+$/.test(chunk)) continue;
+    let start = match.index;
+    const end = start + chunk.length;
+    if (start < position) start = position;
+    position = end;
+    const kind: TutorToken["kind"] = /^[A-Za-z0-9]/.test(chunk) ? (/^\d+$/.test(chunk) ? "number" : "word") : "punct";
+    tokens.push({ surface: chunk, lower: chunk.toLowerCase().replace(/’/g, "'"), start, end, kind });
+  }
+  return tokens;
+}
+function tutorWords(text: string): TutorToken[] { return tutorTokenize(text).filter((token) => token.kind !== "punct"); }
+function tutorStats(text: string) {
+  const tokens = tutorWords(text);
+  const sentences = text.split(/[.!?]+/).filter((part) => part.trim().length > 0);
+  const lower = tokens.map((token) => token.lower);
+  const unique = new Set(lower);
+  const counts = new Map<string, number>();
+  for (const word of lower) counts.set(word, (counts.get(word) ?? 0) + 1);
+  const repeated = [...counts.entries()].filter(([word, count]) => count >= 3 && word.length > 3).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([word]) => word);
+  const buckets: [string, number][] = [["A1", 6], ["A2", 8], ["B1", 10], ["B2", 13], ["C1", 17], ["C2", 22]];
+  const distribution: Record<string, number> = { A1: 0, A2: 0, B1: 0, B2: 0, C1: 0, C2: 0 };
+  for (const word of lower) {
+    const bucket = buckets.find(([, ceiling]) => word.length <= ceiling);
+    if (bucket) distribution[bucket[0]] = (distribution[bucket[0]] ?? 0) + 1;
+  }
+  const total = lower.length || 1;
+  for (const key of Object.keys(distribution)) distribution[key] = Math.round((distribution[key]! / total) * 10000) / 10000;
+  return {
+    word_count: tokens.length,
+    sentence_count: sentences.length,
+    average_sentence_length: Math.round((tokens.length / Math.max(1, sentences.length)) * 1000) / 1000,
+    type_token_ratio: Math.round((unique.size / total) * 10000) / 10000,
+    cefr_distribution: distribution,
+    repeated_words: repeated,
+  };
+}
+function tutorGrammar(text: string) {
+  const matches: { start: number; end: number; rule: string; message_vi: string; replacements: string[]; evidence: string }[] = [];
+  const front = "aeiou";
+  const aAn = /\b(a|an|A|An)\s+([A-Za-z]+)\b/g;
+  let match: RegExpExecArray | null;
+  while ((match = aAn.exec(text)) !== null) {
+    const article = match[1]!;
+    const noun = match[2]!;
+    const lowerArticle = article.toLowerCase();
+    const first = noun[0]!.toLowerCase();
+    const wrong = (lowerArticle === "a" && front.includes(first) && !/^(uni|use|one|euro)/.test(noun.toLowerCase())) ||
+      (lowerArticle === "an" && !front.includes(first) && /[a-zA-Z]/.test(noun[0]!));
+    if (wrong) {
+      matches.push({ start: match.index, end: match.index + match[0].length, rule: "a_vs_an",
+        message_vi: "Dùng \"an\" trước nguyên âm, \"a\" trước phụ âm.",
+        replacements: [(lowerArticle === "a" ? "an" : "a") + " " + noun], evidence: match[0] });
+    }
+  }
+  const third = /\b(he|she|it|He|She|It)\s+(do|have|go|like|want|need|know|say|make|take)\b/g;
+  while ((match = third.exec(text)) !== null) {
+    const subject = match[1]!;
+    const verb = match[2]!;
+    const fixed = verb === "have" ? "has" : verb === "do" ? "does" : verb === "go" ? "goes" : verb + "s";
+    matches.push({ start: match.index, end: match.index + match[0].length, rule: "third_person_s",
+      message_vi: "Ngôi thứ ba số ít (he/she/it) cần động từ thêm -s/-es.",
+      replacements: [subject + " " + fixed], evidence: match[0] });
+  }
+  const capitalI = /(?<![A-Za-z])i(?![A-Za-z])/g;
+  while ((match = capitalI.exec(text)) !== null) {
+    matches.push({ start: match.index, end: match.index + 1, rule: "capital_i",
+      message_vi: "Đại từ \"I\" luôn viết hoa.", replacements: ["I"], evidence: match[0] });
+  }
+  const spaces = /  +/g;
+  while ((match = spaces.exec(text)) !== null) {
+    matches.push({ start: match.index, end: match.index + match[0].length, rule: "double_space",
+      message_vi: "Chỉ dùng một dấu cách giữa các từ.", replacements: [" "], evidence: match[0] });
+  }
+  const beforePunct = /\s+([,.;:!?])/g;
+  while ((match = beforePunct.exec(text)) !== null) {
+    matches.push({ start: match.index, end: match.index + match[0].length, rule: "space_before_punctuation",
+      message_vi: "Không đặt dấu cách trước dấu câu.", replacements: [match[1]!], evidence: match[0] });
+  }
+  matches.sort((a, b) => a.start - b.start || a.end - b.end);
+  return matches.slice(0, 40);
+}
+function tutorAnalyze(text: string, cefr: string | null) {
+  const limit = ({ A1: 10, A2: 14, B1: 18, B2: 22, C1: 26, C2: 30 } as Record<string, number>)[cefr ?? "B1"] ?? 18;
+  const spans: { kind: "sentence" | "word"; text: string; start: number; end: number; detail: Record<string, unknown> }[] = [];
+  const sentencePattern = /[^.!?]+[.!?]?/g;
+  let match: RegExpExecArray | null;
+  while ((match = sentencePattern.exec(text)) !== null && spans.length < 6) {
+    const raw = match[0];
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const count = tutorWords(trimmed).length;
+    if (count > limit) {
+      const offset = raw.length - raw.replace(/^\s+/, "").length;
+      spans.push({ kind: "sentence", text: trimmed.slice(0, 400), start: match.index + offset, end: match.index + offset + trimmed.length, detail: { words: count, limit } });
+    }
+  }
+  const seen = new Set<string>();
+  for (const token of tutorWords(text)) {
+    const syllables = Math.max(1, (token.lower.match(/[aeiouy]+/g) ?? []).length);
+    if (token.lower.length >= 9 && syllables >= 3 && !seen.has(token.lower)) {
+      seen.add(token.lower);
+      spans.push({ kind: "word", text: token.surface, start: token.start, end: token.end, detail: { syllables } });
+    }
+    if (seen.size >= 8) break;
+  }
+  return { spans: spans.slice(0, 12), grammar: tutorGrammar(text), stats: tutorStats(text), engine: "deterministic-rules-v1" };
+}
+
+function tutorFeedback(reference: string, submitted: string, sourceName: string) {
+  const expected = tutorWords(reference).map((token) => token.lower);
+  const actual = tutorWords(submitted).map((token) => token.lower);
+  const rows = expected.length + 1;
+  const cols = actual.length + 1;
+  const dp = Array.from({ length: rows }, () => new Uint16Array(cols));
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      dp[i]![j] = expected[i - 1] === actual[j - 1] ? dp[i - 1]![j - 1]! + 1 : Math.max(dp[i - 1]![j]!, dp[i]![j - 1]!);
+    }
+  }
+  const difference: { value: string; kind: "correct" | "missing" | "extra" | "mismatch" }[] = [];
+  let i = expected.length; let j = actual.length;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && expected[i - 1] === actual[j - 1]) { difference.push({ value: expected[i - 1]!, kind: "correct" }); i--; j--; }
+    else if (i > 0 && j > 0 && dp[i]![j] === dp[i - 1]![j - 1]!) { difference.push({ value: actual[j - 1]!, kind: "mismatch" }); i--; j--; }
+    else if (j > 0 && (i === 0 || dp[i]![j] === dp[i]![j - 1]!)) { difference.push({ value: actual[j - 1]!, kind: "extra" }); j--; }
+    else { difference.push({ value: expected[i - 1]!, kind: "missing" }); i--; }
+  }
+  difference.reverse();
+  const correct = difference.filter((part) => part.kind === "correct").length;
+  const score = expected.length === 0 ? 0 : Math.round((correct / expected.length) * 10000) / 100;
+  const feedback: string[] = [];
+  if (score < 100) feedback.push(`Bạn khớp ${correct}/${expected.length} từ so với bản gốc.`);
+  const phonemes: { type: string; message_vi: string; word: string }[] = [];
+  for (let k = 0; k < Math.min(expected.length, 80); k++) {
+    const target = expected[k] ?? "";
+    const heard = actual[k] ?? "";
+    if (target === heard) continue;
+    if (target.endsWith("s") !== heard.endsWith("s") || target.endsWith("ed") !== heard.endsWith("ed") || target.endsWith("ing") !== heard.endsWith("ing")) {
+      phonemes.push({ type: "ending", message_vi: "Chú ý âm cuối / -s, -ed, -ing bị nuốt.", word: target });
+    }
+    if (((target.includes("v") && heard.includes("w")) || (target.includes("w") && heard.includes("v"))) && phonemes.length < 24) {
+      phonemes.push({ type: "phoneme", message_vi: "Phân biệt âm /v/ và /w/.", word: target });
+    }
+  }
+  return { score, difference: difference.slice(0, 2000), feedback: feedback.slice(0, 24), phonemes: phonemes.slice(0, 24), reference: reference.slice(0, 4000), source_name: sourceName, engine: "deterministic-diff-v1" };
+}
+
+async function tutorSearch(db: D1Database, query: string, limit: number) {
+  const terms = tutorWords(query).map((token) => token.lower).slice(0, 8);
+  if (terms.length === 0) return { hits: [], engine: "catalog-keyword-v1" };
+  const like = terms.map(() => "lemma LIKE ?").join(" OR ");
+  const vocabRows = await db.prepare(`SELECT id, lemma, definition, cefr_level, source_name FROM vocab_entries WHERE commercial_safe = 1 AND license_tier = 'commercial_safe' AND (${like}) ORDER BY frequency_rank IS NULL, frequency_rank LIMIT ?`).bind(...terms.map((term) => `%${term}%`), limit).all<{ id: string; lemma: string; definition: string; cefr_level: string | null; source_name: string }>();
+  const lessonLike = terms.map(() => "title LIKE ?").join(" OR ");
+  const lessonRows = await db.prepare(`SELECT id, title, cefr_level, source_name FROM lessons WHERE commercial_safe = 1 AND license_tier = 'commercial_safe' AND (${lessonLike}) LIMIT ?`).bind(...terms.map((term) => `%${term}%`), limit).all<{ id: string; title: string; cefr_level: string | null; source_name: string }>();
+  const score = (value: string) => Math.round((terms.filter((term) => value.toLowerCase().includes(term)).length / terms.length) * 1000) / 1000;
+  const hits = [
+    ...(vocabRows.results ?? []).map((row) => ({ kind: "vocabulary" as const, id: row.id, title: row.lemma, level: row.cefr_level, score: score(row.lemma), snippet: (row.definition ?? "").slice(0, 200), source_name: row.source_name })),
+    ...(lessonRows.results ?? []).map((row) => ({ kind: "lesson" as const, id: row.id, title: row.title, level: row.cefr_level, score: score(row.title), snippet: row.title.slice(0, 200), source_name: row.source_name })),
+  ];
+  hits.sort((a, b) => b.score - a.score || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
+  return { hits: hits.slice(0, limit), engine: "catalog-keyword-v1" };
+}
+
+function tutorDialogue(turn: number, level: string, topic: string, goal: string) {
+  const scaffold = ({
+    A1: "Use one short sentence with \"I am ...\".",
+    A2: "Use \"I like ... because ...\".",
+    B1: "Give one reason and one example.",
+    B2: "Compare two ideas and say which you prefer.",
+    C1: "Argue both sides, then state your position.",
+    C2: "Use a concessive structure (\"while ... , ...\").",
+  } as Record<string, string>)[level] ?? "Give one reason and one example.";
+  const opener = `You are practising: ${topic || "daily English"}. The goal is: ${goal || "conversational fluency"}.`;
+  const ask = ["In one sentence, what did you do yesterday?", "Why did that matter to you?", "Now tell it again, but mention a detail you left out."][turn % 3]!;
+  return { reply: `${opener} ${ask} ${scaffold}`.slice(0, 500), scaffold, engine: "scripted:socratic-v1", available_llm: false };
+}
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("Origin");
@@ -545,6 +730,41 @@ export default {
       if (request.method === "POST" && path.startsWith("/api/v1/video-studies/") && path.endsWith("/notes")) {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
         return json({ error: { code: "not_implemented", message: "Video study source is not configured" } }, { status: 501 });
+      }
+      if (request.method === "POST" && path === "/api/v1/tutor/text/analyze") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const body = await readJson(request);
+        const text = typeof body?.text === "string" ? body.text : "";
+        if (!text.trim() || text.length > 8000) return json({ error: { code: "invalid_text", message: "Text must be 1-8000 characters" } }, { status: 422 });
+        return finish(json(tutorAnalyze(text, typeof body?.cefr === "string" ? body.cefr : null)));
+      }
+      if (request.method === "POST" && path === "/api/v1/tutor/segment/feedback") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const body = await readJson(request);
+        const lessonId = typeof body?.lesson_id === "string" ? body.lesson_id : "";
+        const segmentId = typeof body?.segment_id === "string" ? body.segment_id : "";
+        const transcript = typeof body?.transcript === "string" ? body.transcript : "";
+        if (!lessonId || !segmentId || !transcript.trim() || transcript.length > 4000) return json({ error: { code: "invalid_request", message: "Invalid lesson, segment or transcript" } }, { status: 422 });
+        const segment = await env.DB.prepare("SELECT l.source_name AS source_name, s.transcript AS transcript FROM lesson_segments s JOIN lessons l ON l.id = s.lesson_id WHERE s.id = ? AND s.lesson_id = ? AND l.commercial_safe = 1 AND l.license_tier = 'commercial_safe'").bind(segmentId, lessonId).first<{ source_name: string; transcript: string }>();
+        if (!segment) return json({ error: { code: "not_found", message: "Commercial-safe lesson segment not found" } }, { status: 404 });
+        return finish(json(tutorFeedback(segment.transcript, transcript, segment.source_name)));
+      }
+      if (request.method === "POST" && path === "/api/v1/tutor/catalog/search") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const body = await readJson(request);
+        const query = typeof body?.query === "string" ? body.query : "";
+        const limit = typeof body?.limit === "number" && Number.isInteger(body.limit) ? Math.min(10, Math.max(1, body.limit)) : 5;
+        if (query.trim().length < 2 || query.length > 300) return json({ error: { code: "invalid_query", message: "Query must be 2-300 characters" } }, { status: 422 });
+        return finish(json(await tutorSearch(env.DB, query, limit)));
+      }
+      if (request.method === "POST" && path === "/api/v1/tutor/dialogue/turn") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const body = await readJson(request);
+        const turn = typeof body?.turn === "number" && Number.isInteger(body.turn) && body.turn >= 0 && body.turn <= 999 ? body.turn : 0;
+        const cefr = typeof body?.cefr === "string" && ["A1", "A2", "B1", "B2", "C1", "C2"].includes(body.cefr) ? body.cefr : "B1";
+        const topic = typeof body?.topic === "string" ? body.topic.slice(0, 120) : "";
+        const goal = typeof body?.goal === "string" ? body.goal.slice(0, 200) : "";
+        return finish(json(tutorDialogue(turn, cefr, topic, goal)));
       }
       if (request.method === "GET" && path === "/api/v1/vocabulary/cards") {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
