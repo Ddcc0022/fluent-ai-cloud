@@ -17,3 +17,6 @@ __pycache__/
 *.docx
 artifacts/*.png
 *.tsbuildinfo
+
+# local tool state
+.local/

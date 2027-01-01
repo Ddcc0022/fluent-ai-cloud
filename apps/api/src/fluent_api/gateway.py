@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fluent_api.ai_tutor import grammar_matches
 from fluent_api.auth import require_same_origin
 from fluent_api.config import Settings
 from fluent_api.models import User
@@ -40,6 +41,47 @@ def _unavailable(service: str, code: str = "not_configured") -> GatewayResponse:
         "message": f"{service} service is unavailable",
     })
 
+
+def local_writing_quick_check(text: str) -> "WritingQuickCheckOut":
+    """Deterministic rule-based quick check that runs inside the core API.
+
+    Mirrors the `WritingQuickCheckOut` contract so the studio can highlight and
+    apply fixes without a remote LanguageTool instance. It never claims the
+    LanguageTool service answered: `grammar.code` says `local_rules`.
+    """
+    from fluent_api.schemas import (
+        ServiceAvailabilityOut,
+        WritingMatchOut,
+        WritingQuickCheckOut,
+        WritingStatsOut,
+    )
+    from fluent_api.tutor_routes import text_stats
+
+    matches: list[WritingMatchOut] = []
+    for match in grammar_matches(text):
+        if match.end > len(text) or match.end <= match.start:
+            continue
+        replacements = [item for item in match.replacements if item][:5]
+        matches.append(WritingMatchOut(
+            offset=match.start,
+            length=match.end - match.start,
+            message=match.message_vi,
+            short_message=match.rule,
+            replacements=replacements,
+            context=match.evidence[:120],
+            rule_id=f"core.{match.rule}",
+            rule_description=match.rule.replace("_", " "),
+            rule_type="grammar",
+            highlight_color="orange",
+        ))
+    return WritingQuickCheckOut(
+        matches=matches[:200],
+        stats=WritingStatsOut.model_validate(text_stats(text)),
+        grammar=ServiceAvailabilityOut(
+            available=True, code="local_rules",
+            message="Checked by the core API deterministic rules (not LanguageTool).",
+        ),
+    )
 
 def _service_name(service: str) -> Literal["writing", "speech", "voice", "rag"]:
     return service  # type: ignore[return-value]
@@ -181,10 +223,16 @@ def register_gateway_routes(
     async def writing_quick_check(payload: WritingQuickCheckIn, request: Request,
                                   session: SessionDep, account: AccountDep,
                                   client: ClientDep) -> WritingQuickCheckOut:
-        return await available_endpoint(
+        result = await available_endpoint(
             session, request, client, "writing", "/api/v1/writing/quick-check",
             payload.model_dump(), WritingQuickCheckOut, account,
-        )  # type: ignore[return-value]
+        )
+        # The self-hosted LanguageTool service is optional. When it is not
+        # configured (or unreachable) the core API still answers with its own
+        # deterministic rule check, labelled as such so nothing is misrepresented.
+        if isinstance(result, WritingQuickCheckOut) and not result.grammar.available:
+            return local_writing_quick_check(payload.text)
+        return result  # type: ignore[return-value]
 
     @app.post("/api/v1/writing/deep-grade", response_model=WritingDeepGradeOut)
     async def writing_deep_grade(payload: WritingDeepGradeIn, request: Request,

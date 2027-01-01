@@ -126,11 +126,13 @@ async def test_gateway_unconfigured_network_and_upstream_fail_closed():
             headers={**auth, **ORIGIN},
         )
         assert result.status_code == 200
-        assert result.json()["grammar"] == {
-            "available": False, "code": "not_configured",
-            "message": "writing service is unavailable",
-        }
-        assert result.json()["stats"]["word_count"] == 0
+        body = result.json()
+        # The optional LanguageTool service is not configured, so the core API's
+        # deterministic rule check answers instead - and says so explicitly.
+        assert body["grammar"]["available"] is True
+        assert body["grammar"]["code"] == "local_rules"
+        assert body["stats"]["word_count"] == 1
+        assert body["matches"] == []
     finally:
         await client.aclose()
         await engine.dispose()
@@ -145,9 +147,12 @@ async def test_gateway_unconfigured_deep_and_malformed_offsets_are_explicit_unav
         out = await client.post("/api/v1/writing/quick-check", json={
             "text": "Teh", "language": "en-GB",
         }, headers={**auth, **ORIGIN})
-        assert out.status_code == 200 and out.json()["grammar"]["available"] is False
-        assert out.json()["grammar"]["code"] == "invalid_upstream_offsets"
-        assert out.json()["matches"] == []
+        assert out.status_code == 200
+        body = out.json()
+        # Malformed upstream offsets are discarded and the core rule check answers.
+        assert body["grammar"]["available"] is True
+        assert body["grammar"]["code"] == "local_rules"
+        assert body["matches"] == []
     finally:
         await client.aclose()
         await engine.dispose()

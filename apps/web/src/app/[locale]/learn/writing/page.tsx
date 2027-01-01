@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { StoreButton, StoreMeter } from "@/components/ui/primitives";
 import { EmptyStage, ServiceReadinessPanel, StudioPlusPage } from "@/components/learn/studio-plus-ui";
 import { deepGradeWriting, quickCheckWriting, useServiceReadiness } from "@/lib/studio-plus-api";
+import { hasConfiguredApi } from "@/lib/api";
 import { writingRequestSchema, type WritingDeepGrade, type WritingQuickCheck } from "@/lib/studio-plus-schemas";
 
 const criterionNames = ["TR", "CC", "LR", "GRA"] as const;
@@ -25,7 +26,7 @@ export default function WritingStudio() {
     setError(""); setBusy("quick"); setDeep(null);
     const result = await quickCheckWriting(parsed.data.text, parsed.data.language);
     setBusy("");
-    if (result.state === "ready" && result.data) { setQuick(result.data.grammar.available ? result.data : null); if (!result.data.grammar.available) setError(t("serviceBlockedCopy")); } else { setQuick(null); setError(result.state === "signed-out" ? t("serviceSignedOut") : t("serviceBlockedCopy")); }
+    if (result.state === "ready" && result.data) { setQuick(result.data.grammar.available ? result.data : null); if (!result.data.grammar.available) setError(t("serviceBlockedCopy")); else if (result.data.grammar.code === "local_rules") setError(""); } else { setQuick(null); setError(result.state === "signed-out" ? t("serviceSignedOut") : t("serviceBlockedCopy")); }
   }
   async function deepGrade() {
     const parsed = writingRequestSchema.safeParse({ prompt, text: draft, standard: "ielts", rubric: "TR", language });
@@ -35,7 +36,7 @@ export default function WritingStudio() {
     setBusy("");
     if (result.state === "ready" && result.data) { setDeep(result.data); if (!result.data.available) setError(t("writingDeepUnavailable")); } else { setDeep(null); setError(result.state === "signed-out" ? t("serviceSignedOut") : t("writingDeepUnavailable")); }
   }
-  const quickReady = readiness.canUse && readiness.result.data?.capabilities.some((item) => item.name === "quick_check" && item.available);
+  const quickReady = hasConfiguredApi(); // the core rule check needs only the configured API; LanguageTool stays optional
   const deepReady = readiness.canUse && readiness.result.data?.capabilities.some((item) => item.name === "deep_grade" && item.available);
   return <StudioPlusPage eyebrow={t("writingEyebrow")} title={t("writingTitle")} accent={t("writingTitleAccent")} intro={t("writingIntro")} tone="lilac" aside={<ServiceReadinessPanel service="writing" />}>
     <section className="plus-panel writing-editor">
