@@ -130,3 +130,27 @@ def test_source_projection_drops_unvetted_chat_metadata_and_rejects_bad_url() ->
     assert (
         source_text(fine, {"text": TEXT, "id": "a", "url": "https://example.invalid/a"}) is not None
     )
+
+
+def test_license_marker_covers_declared_families() -> None:
+    from ai_corpus.live_job import license_marker
+    assert license_marker("MIT") == "license: mit"
+    assert license_marker("ODC-By 1.0") == "license: odc-by"
+    assert license_marker("CC BY-SA 3.0") == "creativecommons.org/licenses/by-sa"
+    with pytest.raises(ValueError):
+        license_marker("proprietary")
+
+
+def test_simple_wikipedia_adapter_maps_title_and_url() -> None:
+    allowlist = load_manifest(ALLOWLIST)
+    source = checked_source(allowlist, "simple_wikipedia")
+    assert source["repo_id"] == "wikimedia/wikipedia"
+    row = {"title": "April", "text": "April is a month.", "url": "https://simple.wikipedia.org/wiki/April"}
+    selected = source_text(source, row)
+    assert selected is not None
+    text, ident, url = selected
+    assert text == "April is a month." and ident == "simplewiki:April"
+    assert url.startswith("https://simple.wikipedia.org/")
+    # Missing or non-http fields are rejected, never guessed.
+    assert source_text(source, {"title": "X", "text": "t", "url": "ftp://x"}) is None
+    assert source_text(source, {"text": "t", "url": "https://x"}) is None

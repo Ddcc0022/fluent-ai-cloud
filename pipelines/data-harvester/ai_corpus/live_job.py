@@ -44,10 +44,22 @@ def upstream_card(source: dict[str, Any], hub: Any) -> str:
     """Read only the small card of the pinned revision and check the declared license family."""
     path = f"datasets/{source['repo_id']}/resolve/{source['revision']}/README.md"
     raw = hub.get_text(path, revision=source["revision"]).lower()
-    expected = "mit" if source["upstream_license"] == "MIT" else "odc-by"
-    if f"license: {expected}" not in raw and f"license: '{expected}'" not in raw:
+    expected = license_marker(source["upstream_license"])
+    if expected not in raw:
         raise ValueError("upstream card license no longer agrees with the narrow allowlist")
     return raw
+
+
+def license_marker(upstream_license: str) -> str:
+    """Map a declared license family to the token the dataset card must contain."""
+    lowered = upstream_license.lower().replace(" ", "-")
+    if lowered == "mit":
+        return "license: mit"
+    if lowered.startswith("odc-by"):
+        return "license: odc-by"
+    if lowered.startswith("cc-by-sa"):
+        return "creativecommons.org/licenses/by-sa"
+    raise ValueError("unsupported upstream license family for the live allowlist")
 
 
 def source_text(source: dict[str, Any], row: dict[str, Any]) -> tuple[str, str, str] | None:
@@ -76,6 +88,16 @@ def source_text(source: dict[str, Any], row: dict[str, Any]) -> tuple[str, str, 
             return None
         if not isinstance(url, str) or not url.startswith(("http://", "https://")):
             return None
+        return text, ident, url
+    if source["id"] == "simple_wikipedia":
+        text = row.get(source["text_field"])
+        title = row.get("title")
+        url = row.get(source["source_url_field"])
+        if not isinstance(text, str) or not isinstance(title, str):
+            return None
+        if not isinstance(url, str) or not url.startswith(("http://", "https://")):
+            return None
+        ident = f"simplewiki:{title}"
         return text, ident, url
     raise ValueError("no checked source adapter")
 
@@ -226,8 +248,8 @@ def cloud_read_smoke(*, source_id: str, limit: int, commercial_only: bool) -> di
     base = f"https://huggingface.co/datasets/{source['repo_id']}/resolve/{revision}/"
     card = httpx.get(f"{base}README.md", follow_redirects=True, timeout=30)
     card.raise_for_status()
-    expected = "mit" if source["upstream_license"] == "MIT" else "odc-by"
-    if f"license: {expected}" not in card.text.lower():
+    expected = license_marker(source["upstream_license"])
+    if expected not in card.text.lower():
         raise ValueError("pinned upstream card license no longer matches the allowlist")
     paths = [base + path for path in source["files"]]
     if any(not path.startswith(base) or path.endswith(".py") for path in paths):

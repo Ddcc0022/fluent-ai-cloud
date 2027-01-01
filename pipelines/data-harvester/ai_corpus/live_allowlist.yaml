@@ -38,3 +38,17 @@ sources:
     messages_field: messages
     purpose: AI corpus conversation sample
     provenance_review: dataset card states synthetic ChatGPT data and derived UltraChat; no training/indexing until separate review
+  - id: simple_wikipedia
+    repo_id: wikimedia/wikipedia
+    revision: b04c8d1ceb2f5cd4588862100d08de323dccfbaa
+    files:
+      - 20231101.simple/train-00000-of-00001.parquet
+    format: parquet
+    upstream_license: CC BY-SA 3.0
+    license: CC BY-SA 3.0 / GFDL (Wikimedia terms; attribution + share-alike)
+    source_name: wikimedia/wikipedia
+    source_url: https://huggingface.co/datasets/wikimedia/wikipedia/tree/b04c8d1ceb2f5cd4588862100d08de323dccfbaa/20231101.simple
+    usage_policy: commercial_reuse_with_attribution
+    text_field: text
+    source_url_field: url
+    purpose: curriculum reading sample; Simple English Wikipedia, heuristic CEFR, not upstream CEFR
