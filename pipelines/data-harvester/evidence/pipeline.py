@@ -50,6 +50,24 @@ DATASETS: tuple[DatasetSpec, ...] = (
         "train",
         2,
     ),
+    # Audio and auxiliary text sources named in the project specification
+    # (Danh Mục 2 audio catalog + supplementary corpora). Counts are the same
+    # upstream metadata the /size endpoint reports; hours are NOT derived here.
+    DatasetSpec("yodas3", "espnet/yodas3.1", None, None, 0),
+    DatasetSpec("peoples_speech", "MLCommons/peoples_speech", None, None, 0),
+    DatasetSpec("librispeech_asr", "openslr/librispeech_asr", None, None, 0),
+    DatasetSpec("fineweb_full", "HuggingFaceFW/fineweb", None, None, 0),
+    DatasetSpec("c4", "allenai/c4", None, None, 0),
+    DatasetSpec("finemath", "HuggingFaceTB/finemath", None, None, 0),
+    DatasetSpec("alpaca", "tatsu-lab/alpaca", None, None, 0),
+    DatasetSpec(
+        "ultrafeedback", "argilla/ultrafeedback-binarized-preferences-cleaned", None, None, 0,
+    ),
+    DatasetSpec("stack_exchange_prefs", "HuggingFaceH4/stack-exchange-preferences", None, None, 0),
+    DatasetSpec("slimorca", "Open-Orca/SlimOrca", None, None, 0),
+    DatasetSpec("openhermes", "teknium/OpenHermes-2.5", None, None, 0),
+    DatasetSpec("coedit", "grammarly/coedit", None, None, 0),
+    DatasetSpec("mathdial", "eth-nlped/mathdial", None, None, 0),
 )
 
 
@@ -195,9 +213,14 @@ def build_report(
             size = _request_json(size_url, timeout=timeout, retries=retries)
             hub = _request_json(hub_url, timeout=timeout, retries=retries)
             dataset_size = size.get("size", {}).get("dataset", {})
-            rows, row_errors = _sample_rows(
-                spec, timeout=timeout, retries=retries
-            )
+            if spec.sample_rows <= 0:
+                # Metadata-only dataset (audio or large auxiliary source): no row
+                # sample is attempted; the ledger records the upstream total only.
+                rows, row_errors = [], []
+            else:
+                rows, row_errors = _sample_rows(
+                    spec, timeout=timeout, retries=retries
+                )
             if row_errors:
                 errors.extend(row_errors)
                 status = "partial"

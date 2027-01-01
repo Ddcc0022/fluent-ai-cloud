@@ -43,8 +43,8 @@ jobs:
           assert data['cloud_only'] is True
           assert data['local_dataset_download'] is False
           assert data['databases_written'] == []
-          assert data['dataset_count'] == 10, data['dataset_count']
-          assert len(data['datasets']) == 10
+          assert data['dataset_count'] >= 22, data['dataset_count']
+          assert len(data['datasets']) == data['dataset_count']
           print('dataset_count=', data['dataset_count'], 'status=', data['status'])
       - name: Upload evidence artifact
         uses: actions/upload-artifact@v4

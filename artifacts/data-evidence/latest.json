@@ -1,7 +1,7 @@
 {
   "cloud_only": true,
   "databases_written": [],
-  "dataset_count": 10,
+  "dataset_count": 23,
   "datasets": [
     {
       "estimated_num_rows": null,
@@ -40,7 +40,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceFW/fineweb-edu",
       "upstream_num_bytes_parquet_files": 10358470137499,
       "upstream_num_rows": 3496736741,
-      "verified_at": "2027-01-01T05:20:26.403308Z"
+      "verified_at": "2027-01-01T07:47:31.677390Z"
     },
     {
       "estimated_num_rows": null,
@@ -82,7 +82,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=wikimedia/wikipedia",
       "upstream_num_bytes_parquet_files": 71791889649,
       "upstream_num_rows": 61614907,
-      "verified_at": "2027-01-01T05:20:26.403308Z"
+      "verified_at": "2027-01-01T07:47:31.677390Z"
     },
     {
       "estimated_num_rows": null,
@@ -121,7 +121,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceTB/cosmopedia",
       "upstream_num_bytes_parquet_files": 92200777603,
       "upstream_num_rows": 31064744,
-      "verified_at": "2027-01-01T05:20:26.403308Z"
+      "verified_at": "2027-01-01T07:47:31.677390Z"
     },
     {
       "estimated_num_rows": null,
@@ -147,7 +147,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=Open-Orca/OpenOrca",
       "upstream_num_bytes_parquet_files": 4099003689,
       "upstream_num_rows": 4233923,
-      "verified_at": "2027-01-01T05:20:26.403308Z"
+      "verified_at": "2027-01-01T07:47:31.677390Z"
     },
     {
       "estimated_num_rows": null,
@@ -186,7 +186,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceH4/ultrachat_200k",
       "upstream_num_bytes_parquet_files": 1624049723,
       "upstream_num_rows": 515311,
-      "verified_at": "2027-01-01T05:20:26.403308Z"
+      "verified_at": "2027-01-01T07:47:31.677390Z"
     },
     {
       "estimated_num_rows": null,
@@ -225,7 +225,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=OpenAssistant/oasst2",
       "upstream_num_bytes_parquet_files": 66674129,
       "upstream_num_rows": 135174,
-      "verified_at": "2027-01-01T05:20:26.403308Z"
+      "verified_at": "2027-01-01T07:47:31.677390Z"
     },
     {
       "estimated_num_rows": null,
@@ -264,7 +264,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=allenai/WildChat-1M",
       "upstream_num_bytes_parquet_files": 3360224054,
       "upstream_num_rows": 837987,
-      "verified_at": "2027-01-01T05:20:26.403308Z"
+      "verified_at": "2027-01-01T07:47:31.677390Z"
     },
     {
       "estimated_num_rows": null,
@@ -303,7 +303,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=allenai/tulu-3-sft-mixture",
       "upstream_num_bytes_parquet_files": 1412954868,
       "upstream_num_rows": 939343,
-      "verified_at": "2027-01-01T05:20:26.403308Z"
+      "verified_at": "2027-01-01T07:47:31.677390Z"
     },
     {
       "estimated_num_rows": null,
@@ -342,7 +342,7 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceTB/smoltalk",
       "upstream_num_bytes_parquet_files": 4152663295,
       "upstream_num_rows": 2197730,
-      "verified_at": "2027-01-01T05:20:26.403308Z"
+      "verified_at": "2027-01-01T07:47:31.677390Z"
     },
     {
       "estimated_num_rows": null,
@@ -381,7 +381,226 @@
       "size_api_url": "https://datasets-server.huggingface.co/size?dataset=Magpie-Align/Magpie-Llama-3.1-Pro-1M-v0.1",
       "upstream_num_bytes_parquet_files": 2422604005,
       "upstream_num_rows": 1000000,
-      "verified_at": "2027-01-01T05:20:26.403308Z"
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/espnet/yodas3.1",
+      "hub_gated": false,
+      "hub_license": "cc-by-4.0",
+      "hub_revision": "0f84863482334602de47c4bfe2ff8f0b1dd25a46",
+      "key": "yodas3",
+      "repo_id": "espnet/yodas3.1",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=espnet/yodas3.1",
+      "upstream_num_bytes_parquet_files": 51985771470,
+      "upstream_num_rows": 4076386,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/MLCommons/peoples_speech",
+      "hub_gated": false,
+      "hub_license": [
+        "cc-by-2.0",
+        "cc-by-2.5",
+        "cc-by-3.0",
+        "cc-by-4.0",
+        "cc-by-sa-3.0",
+        "cc-by-sa-4.0"
+      ],
+      "hub_revision": "f10597c5d3d3a63f8b6827701297c3afdf178272",
+      "key": "peoples_speech",
+      "repo_id": "MLCommons/peoples_speech",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=MLCommons/peoples_speech",
+      "upstream_num_bytes_parquet_files": 2123656510904,
+      "upstream_num_rows": 8051212,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/openslr/librispeech_asr",
+      "hub_gated": false,
+      "hub_license": [
+        "cc-by-4.0"
+      ],
+      "hub_revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1",
+      "key": "librispeech_asr",
+      "repo_id": "openslr/librispeech_asr",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=openslr/librispeech_asr",
+      "upstream_num_bytes_parquet_files": 123675340604,
+      "upstream_num_rows": 584734,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/HuggingFaceFW/fineweb",
+      "hub_gated": false,
+      "hub_license": "odc-by",
+      "hub_revision": "9bb295ddab0e05d785b879661af7260fed5140fc",
+      "key": "fineweb_full",
+      "repo_id": "HuggingFaceFW/fineweb",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceFW/fineweb",
+      "upstream_num_bytes_parquet_files": 108230522701685,
+      "upstream_num_rows": 52453695892,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": 19996349590,
+      "hub_api_url": "https://huggingface.co/api/datasets/allenai/c4",
+      "hub_gated": false,
+      "hub_license": [
+        "odc-by"
+      ],
+      "hub_revision": "1588ec454efa1a09f29cd18ddd04fe05fc8653a2",
+      "key": "c4",
+      "repo_id": "allenai/c4",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=allenai/c4",
+      "upstream_num_bytes_parquet_files": 239130440976,
+      "upstream_num_rows": 117216380,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/HuggingFaceTB/finemath",
+      "hub_gated": false,
+      "hub_license": "odc-by",
+      "hub_revision": "e92b25a616738fe95dc186b64dfb19f9c8525594",
+      "key": "finemath",
+      "repo_id": "HuggingFaceTB/finemath",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceTB/finemath",
+      "upstream_num_bytes_parquet_files": 149447371427,
+      "upstream_num_rows": 48283984,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/tatsu-lab/alpaca",
+      "hub_gated": false,
+      "hub_license": "cc-by-nc-4.0",
+      "hub_revision": "dce01c9b08f87459cf36a430d809084718273017",
+      "key": "alpaca",
+      "repo_id": "tatsu-lab/alpaca",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=tatsu-lab/alpaca",
+      "upstream_num_bytes_parquet_files": 24246638,
+      "upstream_num_rows": 52002,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/argilla/ultrafeedback-binarized-preferences-cleaned",
+      "hub_gated": false,
+      "hub_license": "mit",
+      "hub_revision": "770076f077c4c5e298498fa32f804857f46d5134",
+      "key": "ultrafeedback",
+      "repo_id": "argilla/ultrafeedback-binarized-preferences-cleaned",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=argilla/ultrafeedback-binarized-preferences-cleaned",
+      "upstream_num_bytes_parquet_files": 143257393,
+      "upstream_num_rows": 60917,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/HuggingFaceH4/stack-exchange-preferences",
+      "hub_gated": false,
+      "hub_license": "cc-by-sa-4.0",
+      "hub_revision": "c7bda74048748f55749cd663c3d8d1025a841fd9",
+      "key": "stack_exchange_prefs",
+      "repo_id": "HuggingFaceH4/stack-exchange-preferences",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=HuggingFaceH4/stack-exchange-preferences",
+      "upstream_num_bytes_parquet_files": 19674538593,
+      "upstream_num_rows": 10807695,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/Open-Orca/SlimOrca",
+      "hub_gated": false,
+      "hub_license": "mit",
+      "hub_revision": "ce9ed009ef3292bac33d3520afaf5ec804066120",
+      "key": "slimorca",
+      "repo_id": "Open-Orca/SlimOrca",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=Open-Orca/SlimOrca",
+      "upstream_num_bytes_parquet_files": 465809853,
+      "upstream_num_rows": 517982,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/teknium/OpenHermes-2.5",
+      "hub_gated": false,
+      "hub_license": null,
+      "hub_revision": "b82037821055c377bed0d495e72e46de3bc72e84",
+      "key": "openhermes",
+      "repo_id": "teknium/OpenHermes-2.5",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=teknium/OpenHermes-2.5",
+      "upstream_num_bytes_parquet_files": 795216961,
+      "upstream_num_rows": 1001551,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/grammarly/coedit",
+      "hub_gated": false,
+      "hub_license": "apache-2.0",
+      "hub_revision": "e9a255c33ef910bc33a9d2b522653fa87521583e",
+      "key": "coedit",
+      "repo_id": "grammarly/coedit",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=grammarly/coedit",
+      "upstream_num_bytes_parquet_files": 10587423,
+      "upstream_num_rows": 70783,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
+    },
+    {
+      "estimated_num_rows": null,
+      "hub_api_url": "https://huggingface.co/api/datasets/eth-nlped/mathdial",
+      "hub_gated": false,
+      "hub_license": "cc-by-4.0",
+      "hub_revision": "acc3878459e0bd8c04ab840056572f0b8b1abe1f",
+      "key": "mathdial",
+      "repo_id": "eth-nlped/mathdial",
+      "sample": [],
+      "sample_rows_requested": 0,
+      "sample_status": "ok",
+      "size_api_url": "https://datasets-server.huggingface.co/size?dataset=eth-nlped/mathdial",
+      "upstream_num_bytes_parquet_files": 3111094,
+      "upstream_num_rows": 2861,
+      "verified_at": "2027-01-01T07:47:31.677390Z"
     }
   ],
   "errors": [
@@ -391,7 +610,7 @@
       "url": "https://datasets-server.huggingface.co/rows?dataset=Open-Orca/OpenOrca&config=default&split=train&offset=0&length=2"
     }
   ],
-  "generated_at": "2027-01-01T05:20:26.403308Z",
+  "generated_at": "2027-01-01T07:47:31.677390Z",
   "honesty": {
     "cloud_rows_verified": 0,
     "note": "Counts are upstream dataset-server metadata; no rows were stored in Neon or D1.",
