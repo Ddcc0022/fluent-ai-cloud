@@ -813,6 +813,7 @@ export default {
             if (request.method === "GET" && path === "/api/v1/reading") {
         const cefr = url.searchParams.get("cefr");
         const allowedCefr = cefr && ["A1", "A2", "B1", "B2", "C1", "C2"].includes(cefr) ? cefr : null;
+        const queryText = (url.searchParams.get("q") ?? url.searchParams.get("topic") ?? "").trim().slice(0, 120);
         const limitParam = url.searchParams.get("limit");
         const limit = limitParam === null ? 50 : (/^\d{1,3}$/.test(limitParam) ? Math.min(100, Math.max(1, Number(limitParam))) : NaN);
         const offsetParam = url.searchParams.get("offset");
@@ -820,17 +821,13 @@ export default {
         if (!Number.isInteger(limit) || !Number.isInteger(offset)) {
           return finish(json({ error: { code: "invalid_pagination", message: "Invalid limit or offset" } }, { status: 422 }));
         }
-        const where = allowedCefr
-          ? "skill = 'reading' AND commercial_safe = 1 AND license_tier = 'commercial_safe' AND cefr_level = ?"
-          : "skill = 'reading' AND commercial_safe = 1 AND license_tier = 'commercial_safe'";
-        const countStatement = allowedCefr
-          ? env.DB.prepare(`SELECT COUNT(*) AS total FROM lessons WHERE ${where}`).bind(allowedCefr)
-          : env.DB.prepare(`SELECT COUNT(*) AS total FROM lessons WHERE ${where}`);
-        const totalRow = await countStatement.first<{ total: number }>();
-        const listStatement = allowedCefr
-          ? env.DB.prepare(`SELECT id, title, cefr_level AS level FROM lessons WHERE ${where} ORDER BY created_at DESC, id LIMIT ? OFFSET ?`).bind(allowedCefr, limit, offset)
-          : env.DB.prepare(`SELECT id, title, cefr_level AS level FROM lessons WHERE ${where} ORDER BY created_at DESC, id LIMIT ? OFFSET ?`).bind(limit, offset);
-        const result = await listStatement.all<{ id: string; title: string; level: string }>();
+        const clauses = ["skill = 'reading'", "commercial_safe = 1", "license_tier = 'commercial_safe'"];
+        const params: (string | number)[] = [];
+        if (allowedCefr) { clauses.push("cefr_level = ?"); params.push(allowedCefr); }
+        if (queryText) { clauses.push("instr(lower(title), lower(?)) > 0"); params.push(queryText); }
+        const where = clauses.join(" AND ");
+        const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS total FROM lessons WHERE ${where}`).bind(...params).first<{ total: number }>();
+        const result = await env.DB.prepare(`SELECT id, title, cefr_level AS level FROM lessons WHERE ${where} ORDER BY created_at DESC, id LIMIT ? OFFSET ?`).bind(...params, limit, offset).all<{ id: string; title: string; level: string }>();
         return finish(json({
           items: (result.results ?? []).map((row) => ({ id: row.id, title: row.title, topic: row.title.slice(0, 120), level: row.level })),
           total: Number(totalRow?.total ?? 0), limit, offset,
