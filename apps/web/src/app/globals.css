@@ -730,3 +730,7 @@ kbd { padding: 2px 5px; border: 1px solid #d9e0d2; border-radius: 4px; color: #4
 .data-groups span { font-size: .66rem; color: #6a7f6c; }
 .data-groups strong { font-size: .95rem; color: #2d4333; }
 @media (max-width: 560px) { .data-groups { grid-template-columns: 1fr; } }
+
+/* Reading pagination */
+.reading-more { display: flex; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+.reading-more span { font-size: .68rem; color: #6a7f6c; }

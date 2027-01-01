@@ -50,6 +50,24 @@ const publicCatalogFetch: StudioHttp = (path, init) => fetch(apiPath(path), {
 });
 export const useLessonList = (http?: StudioHttp) => useStudioResource<LessonList>("/api/v1/lessons?skill=listening&commercial_safe=true", lessonListSchema, [], http ?? publicCatalogFetch);
 export const useListeningLesson = (id: string, http?: StudioHttp) => useStudioResource<ListeningLesson>(`/api/v1/lessons/${encodeURIComponent(id)}`, listeningLessonSchema, [id], http ?? publicCatalogFetch);
+export const readingListPagePath = (topic: string, level: string, offset: number, limit: number) =>
+  `/api/v1/reading?${topic === "any" ? "" : `topic=${encodeURIComponent(topic)}&`}${level === "current" ? "" : `cefr=${encodeURIComponent(level)}&`}commercial_safe=true&limit=${limit}&offset=${offset}`;
+export const useReadingListPage = (topic: string, level: string, offset: number, limit: number, http?: StudioHttp) => useStudioResource(readingListPagePath(topic, level, offset, limit), readingListSchema, [level, topic, offset, limit], http ?? publicCatalogFetch);
+/** Fetches only after `enabled` turns true; keeps the first render free of an extra request. */
+export function useStudioResourceWhen<T>(enabled: boolean, path: string, schema: ZodType<T>, dependencies: readonly unknown[], http?: StudioHttp) {
+  const [result, setResult] = useState<ServiceResult<T>>({ status: "missing", message: "Not loaded" });
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let live = true;
+    if (!hasConfiguredApi()) { setResult({ status: "missing", message: "No learning API configured" }); return () => { live = false; }; }
+    setResult({ status: "missing", message: "Loading" });
+    void readValidated(http ?? authorizedFetch, path, schema).then((response) => { if (live) setResult(response); });
+    return () => { live = false; };
+  // Callers supply the complete request identity through dependencies.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, path, schema, http, ...dependencies]);
+  return { result };
+}
 export const useReadingList = (topic: string, level: string, http?: StudioHttp) => useStudioResource(`/api/v1/reading?${topic === "any" ? "" : `topic=${encodeURIComponent(topic)}&`}${level === "current" ? "" : `cefr=${encodeURIComponent(level)}&`}commercial_safe=true`, readingListSchema, [level, topic], http ?? publicCatalogFetch);
 export const useReadingText = (id: string, http?: StudioHttp) => useStudioResource(`/api/v1/reading/${encodeURIComponent(id)}`, readingTextSchema, [id], http ?? publicCatalogFetch);
 export const useReadingQuestions = (id: string, http?: StudioHttp) => useStudioResource<ReadonlyArray<ReadingQuestion>>(`/api/v1/reading/${encodeURIComponent(id)}/questions`, readingQuestionSchema.array().max(20), [id], http ?? publicCatalogFetch);

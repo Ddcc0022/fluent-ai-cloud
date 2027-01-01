@@ -61,7 +61,7 @@ export type ReadingQuestion = z.infer<typeof readingQuestionSchema>;
 
 export const readingListSchema = z.object({ items: z.array(z.object({
   id: z.string().min(1).max(120), title: boundedText, topic: z.string().max(120), level: readingTextSchema.shape.level,
-})) });
+})), total: z.number().int().min(0).max(10_000_000).optional(), limit: z.number().int().min(1).max(100).optional(), offset: z.number().int().min(0).max(100_000).optional() });
 
 export const vocabularyEntrySchema = z.object({
   id: z.string().min(1).max(120), term: boundedText,

@@ -584,14 +584,31 @@ export default {
       }
       // Public commercial-safe reading catalog. These routes deliberately omit
       // credentials and never expose research-only content.
-      if (request.method === "GET" && path === "/api/v1/reading") {
+            if (request.method === "GET" && path === "/api/v1/reading") {
         const cefr = url.searchParams.get("cefr");
         const allowedCefr = cefr && ["A1", "A2", "B1", "B2", "C1", "C2"].includes(cefr) ? cefr : null;
-        const statement = allowedCefr
-          ? env.DB.prepare("SELECT id, title, cefr_level AS level FROM lessons WHERE skill = 'reading' AND commercial_safe = 1 AND license_tier = 'commercial_safe' AND cefr_level = ? ORDER BY created_at DESC, id LIMIT 100").bind(allowedCefr)
-          : env.DB.prepare("SELECT id, title, cefr_level AS level FROM lessons WHERE skill = 'reading' AND commercial_safe = 1 AND license_tier = 'commercial_safe' ORDER BY created_at DESC, id LIMIT 100");
-        const result = await statement.all<{ id: string; title: string; level: string }>();
-        return finish(json({ items: (result.results ?? []).map((row) => ({ id: row.id, title: row.title, topic: row.title.slice(0, 120), level: row.level })) }));
+        const limitParam = url.searchParams.get("limit");
+        const limit = limitParam === null ? 50 : (/^\d{1,3}$/.test(limitParam) ? Math.min(100, Math.max(1, Number(limitParam))) : NaN);
+        const offsetParam = url.searchParams.get("offset");
+        const offset = offsetParam === null ? 0 : (/^\d{1,5}$/.test(offsetParam) ? Math.min(100000, Number(offsetParam)) : NaN);
+        if (!Number.isInteger(limit) || !Number.isInteger(offset)) {
+          return finish(json({ error: { code: "invalid_pagination", message: "Invalid limit or offset" } }, { status: 422 }));
+        }
+        const where = allowedCefr
+          ? "skill = 'reading' AND commercial_safe = 1 AND license_tier = 'commercial_safe' AND cefr_level = ?"
+          : "skill = 'reading' AND commercial_safe = 1 AND license_tier = 'commercial_safe'";
+        const countStatement = allowedCefr
+          ? env.DB.prepare(`SELECT COUNT(*) AS total FROM lessons WHERE ${where}`).bind(allowedCefr)
+          : env.DB.prepare(`SELECT COUNT(*) AS total FROM lessons WHERE ${where}`);
+        const totalRow = await countStatement.first<{ total: number }>();
+        const listStatement = allowedCefr
+          ? env.DB.prepare(`SELECT id, title, cefr_level AS level FROM lessons WHERE ${where} ORDER BY created_at DESC, id LIMIT ? OFFSET ?`).bind(allowedCefr, limit, offset)
+          : env.DB.prepare(`SELECT id, title, cefr_level AS level FROM lessons WHERE ${where} ORDER BY created_at DESC, id LIMIT ? OFFSET ?`).bind(limit, offset);
+        const result = await listStatement.all<{ id: string; title: string; level: string }>();
+        return finish(json({
+          items: (result.results ?? []).map((row) => ({ id: row.id, title: row.title, topic: row.title.slice(0, 120), level: row.level })),
+          total: Number(totalRow?.total ?? 0), limit, offset,
+        }));
       }
       if (request.method === "GET" && path.startsWith("/api/v1/reading/") && !path.endsWith("/questions")) {
         const lessonId = decodeURIComponent(path.slice("/api/v1/reading/".length));

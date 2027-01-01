@@ -299,3 +299,31 @@ async def test_srs_cards_are_owner_scoped_and_due_schedule_is_bounded():
     finally:
         await client.aclose()
         await engine.dispose()
+
+
+async def test_reading_list_returns_total_and_offset_pages():
+    engine, factory, client, _token = await authed_studio()
+    try:
+        async with factory() as session:
+            lessons = [
+                Lesson(skill=Skill.READING, cefr_level=CEFRLevel.B1, stream_url=f"https://example.invalid/r{i}",
+                       **catalog_kwargs(f"Reading {i}"))
+                for i in range(5)
+            ]
+            session.add_all(lessons)
+            await session.commit()
+        first = await client.get("/api/v1/reading?limit=2&offset=0")
+        assert first.status_code == 200
+        body = first.json()
+        assert body["total"] == 5 and body["limit"] == 2 and body["offset"] == 0
+        assert len(body["items"]) == 2
+        second = await client.get("/api/v1/reading?limit=2&offset=2")
+        assert second.status_code == 200
+        assert len(second.json()["items"]) == 2
+        ids = {item["id"] for item in body["items"]} & {item["id"] for item in second.json()["items"]}
+        assert ids == set()
+        bad = await client.get("/api/v1/reading?offset=-1")
+        assert bad.status_code == 422
+    finally:
+        await client.aclose()
+        await engine.dispose()

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import dictionary from "@/messages";
 
@@ -52,5 +52,20 @@ describe("public reading library", () => {
     fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ items: [] }) });
     render(<ReadingLibrary />);
     expect(await screen.findByText(dictionary.vi.readingMissing)).toBeInTheDocument();
+  });
+
+  it("loads the next page only after the user asks for more", async () => {
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ items: [{ id: "reading-1", title: "First", topic: "First", level: "A2" }], total: 3 }) });
+    render(<ReadingLibrary />);
+    expect(await screen.findByRole("heading", { name: "First" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ items: [{ id: "reading-2", title: "Second", topic: "Second", level: "B1" }, { id: "reading-3", title: "Third", topic: "Third", level: "C1" }], total: 3 }) });
+    fireEvent.click(screen.getByRole("button", { name: dictionary.vi.readingLoadMore }));
+    expect(await screen.findByRole("heading", { name: "Second" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Third" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]?.[0]).toContain("offset=50");
+    expect(fetchMock.mock.calls[1]?.[0]).toContain("limit=50");
   });
 });

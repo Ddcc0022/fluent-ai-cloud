@@ -155,6 +155,7 @@ def register_studio_routes(app, *, session_dep, account_dep, capacity_dep) -> No
         session: AsyncSession = session_marker, topic: str = Query(default="", max_length=120),
         cefr: CEFRLevel | None = None, commercial_safe: bool = True,
         limit: int = Query(default=50, ge=1, le=100),
+        offset: int = Query(default=0, ge=0, le=100_000),
     ) -> dict[str, object]:
         if not commercial_safe:
             raise HTTPException(status_code=403, detail="Research-only catalog is not exposed")
@@ -166,11 +167,13 @@ def register_studio_routes(app, *, session_dep, account_dep, capacity_dep) -> No
         if topic.strip():
             escaped = topic.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             statement = statement.where(Lesson.title.ilike(f"%{escaped}%", escape="\\"))
-        rows = (await session.scalars(statement.order_by(Lesson.created_at.desc(), Lesson.id).limit(limit))).all()
+        from sqlalchemy import func as _func
+        total = await session.scalar(select(_func.count()).select_from(statement.subquery()))
+        rows = (await session.scalars(statement.order_by(Lesson.created_at.desc(), Lesson.id).offset(offset).limit(limit))).all()
         return {"items": [{
             "id": row.id, "title": row.title, "topic": row.title[:120],
             "level": row.cefr_level.value,
-        } for row in rows]}
+        } for row in rows], "total": int(total or 0), "limit": limit, "offset": offset}
 
     @router.get("/reading/{lesson_id}/questions")
     async def reading_questions(lesson_id: str, session: AsyncSession = session_marker) -> list[dict[str, object]]:

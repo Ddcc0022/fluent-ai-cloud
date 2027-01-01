@@ -160,6 +160,8 @@ const vi = {
   dataGroupText: "Văn bản & hội thoại",
   dataGroupAudio: "Âm thanh",
   dataGroupCurriculum: "Giáo trình & đề kiểm tra",
+  readingLoadMore: "Tải thêm bài đọc",
+  readingShown: "Đã hiển thị",
 };
 const en: typeof vi = {
   welcome: "English, with room to grow.",
@@ -323,6 +325,8 @@ const en: typeof vi = {
   dataGroupText: "Text & dialogue",
   dataGroupAudio: "Audio",
   dataGroupCurriculum: "Curriculum & exams",
+  readingLoadMore: "Load more readings",
+  readingShown: "Shown",
 };
 const messages = { vi, en };
 export default messages;
