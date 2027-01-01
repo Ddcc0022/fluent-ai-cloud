@@ -61,3 +61,12 @@
 - The 56.2B is **upstream metadata verified live**, not 56.2B rows stored in Fluent AI databases (free-tier D1/Neon cannot hold that; `cloud_rows_stored` stays 0).
 - Audio *hours* (2,185,056 / 2,083,356) are docx claims; the ledger records audio dataset row counts only, not hours.
 - Common Crawl (>300B pages) remains catalog-level (index count), not stored.
+### Round 2b — full docx catalog in the ledger (31 sources, 3 groups)
+- Evidence pipeline now covers 31 datasets grouped as **text** (19) / **audio** (3: yodas3, peoples_speech, librispeech_asr) / **curriculum** (9: race, squad_v2, speechocean762, UniversalCEFR cefr_sp_en/cambridge_exams_en/elg_cefr_en/icle500_en, simple-wikipedia).
+- `simple_wikipedia` is config-scoped (241,787 rows for `20231101.simple`) via a new `scope_config` flag; all other totals stay dataset-wide.
+- Refreshed `latest.json`: **31 datasets, 56,244,294,134 upstream rows** — groups: text 56.23B, audio 12.7M rows, curriculum 61.97M rows (of which fineweb-edu 3.50B, fineweb 52.45B, c4 117.2M, wikipedia 61.6M, cosmopedia 31.1M, finemath 48.3M).
+- `/api/v1/data/ledger` now returns `group_rows` + `group` per dataset; `/learn/data` shows the three group totals; tests updated (api 37, web 47, harvester 28).
+- Committed e2f0af9.
+
+### Honest boundary (unchanged)
+- These are **upstream metadata rows verified live** — NOT rows stored in Fluent AI DBs (`cloud_rows_stored` = 0). The >300B Common Crawl pages and 2.185M audio *hours* remain catalogue claims (not stored/measured).
