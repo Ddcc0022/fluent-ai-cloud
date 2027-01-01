@@ -128,6 +128,17 @@ const vi = {
   tutorSignedOut: "Đăng nhập để dùng gia sư AI.",
   tutorMissingCopy: "Chưa kết nối máy chủ học tập.",
   tutorError: "Không thể kết nối. Vui lòng thử lại.",
+  shadowingCaptureTitle: "Ghi giọng và đối chiếu",
+  shadowingSupported: "Sẵn sàng thu giọng",
+  shadowingUnsupported: "Trình duyệt không hỗ trợ nhận dạng giọng nói",
+  shadowingPrev: "Câu trước",
+  shadowingNext: "Câu sau",
+  shadowingSegment: "Câu",
+  shadowingRecord: "Bắt đầu nói",
+  shadowingStop: "Dừng",
+  shadowingHeard: "Bạn vừa nói",
+  shadowingMicError: "Không thể thu giọng. Kiểm tra quyền micro.",
+  shadowingTranscriptNote: "Điểm này dựa trên văn bản nhận dạng được (không phải chấm âm học từng âm vị).",
 };
 const en: typeof vi = {
   welcome: "English, with room to grow.",
@@ -259,6 +270,17 @@ const en: typeof vi = {
   tutorSignedOut: "Sign in to use the AI tutor.",
   tutorMissingCopy: "The learning server is not connected.",
   tutorError: "Could not connect. Please try again.",
+  shadowingCaptureTitle: "Record and compare",
+  shadowingSupported: "Speech capture ready",
+  shadowingUnsupported: "This browser has no speech recognition",
+  shadowingPrev: "Previous",
+  shadowingNext: "Next",
+  shadowingSegment: "Sentence",
+  shadowingRecord: "Start speaking",
+  shadowingStop: "Stop",
+  shadowingHeard: "You said",
+  shadowingMicError: "Could not capture speech. Check microphone permission.",
+  shadowingTranscriptNote: "This score is based on the recognised transcript (not acoustic phoneme scoring).",
 };
 const messages = { vi, en };
 export default messages;

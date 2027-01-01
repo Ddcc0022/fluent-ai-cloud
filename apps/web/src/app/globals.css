@@ -707,3 +707,11 @@ kbd { padding: 2px 5px; border: 1px solid #d9e0d2; border-radius: 4px; color: #4
   .tutor-tabs { gap: 6px; }
   .tutor-tab { padding: 8px 12px; font-size: .68rem; }
 }
+
+/* Shadowing capture */
+.shadowing-capture { display: grid; gap: 12px; }
+.shadowing-segment-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .7rem; color: #6a7f6c; }
+.shadowing-segment-nav button { border: 1px solid #dbe6d6; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: .68rem; font-weight: 700; cursor: pointer; color: #4c6850; }
+.shadowing-segment-nav button:disabled { opacity: .45; cursor: default; }
+.shadowing-reference { font-size: 1.02rem; line-height: 1.6; color: #263b2d; margin: 0; }
+.shadowing-controls { display: flex; flex-wrap: wrap; gap: 10px; }
