@@ -90,3 +90,13 @@
 ### Still open
 - Both seed SQL files (reading 30 lessons, vocab 467 words) are **not yet applied to live D1** — no Cloudflare credentials here; operator runs wrangler d1 execute (documented in deploy/cloudflare-worker/README.md).
 - No dictionary definitions yet (gloss placeholder only).
+## Round 5 — reading catalog pagination (product fix)
+- **Bug found**: the live Worker reading list was hard-capped at `LIMIT 100` with no pagination — with ~500 reading lessons live, users could only see the first 100.
+- Worker (`deploy/cloudflare-worker/index.ts`): `/api/v1/reading` now accepts `limit` (1–100, default 50) + `offset`, returns `total`, and rejects invalid pagination with 422.
+- FastAPI (`apps/api/src/fluent_api/studios.py`): `/api/v1/reading` now accepts `offset` (0–100000), returns `total`, `limit`, `offset`.
+- Web: `readingListSchema` gains optional `total/limit/offset`; `readingListPagePath` + `useStudioResourceWhen` lazy hook; `/learn/reading` shows a “Tải thêm bài đọc” button + “Đã hiển thị x/y” counter, only fetching when clicked (no extra request on load).
+- Tests: web 48 (was 47), api 38 (was 37); tsc clean; `next build` 35 pages ok; worker TS transpiles clean. Commit 96fdd50.
+
+### Still open
+- Seeds (30 reading + 467 vocab) not yet applied to live D1; no Cloudflare/Render credentials here.
+- Big-data claims (2.185M audio hours, >300B CC pages, 390,951 curriculum units) remain catalogue-level — 56.24B upstream rows are live-verified metadata via `/api/v1/data/ledger`.
