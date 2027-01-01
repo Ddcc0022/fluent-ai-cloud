@@ -439,7 +439,7 @@ function tutorDialogue(turn: number, level: string, topic: string, goal: string)
 type ChatHistory = { role: "user" | "assistant"; content: string };
 type ChatInput = { message: string; history: ChatHistory[]; cefr: string; topic: string };
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
-const CHAT_SYSTEM = "Báº¡n lÃ  gia sÆ° tiáº¿ng Anh thÃ¢n thiá»‡n cho ngÆ°á»i há»c Viá»‡t Nam. Tráº£ lá»i ngáº¯n gá»n, Æ°u tiÃªn tiáº¿ng Anh Ä‘Æ¡n giáº£n phÃ¹ há»£p trÃ¬nh Ä‘á»™ CEFR. Khi ngÆ°á»i há»c viáº¿t sai tiáº¿ng Anh, chá»‰ ra lá»—i vÃ  giáº£i thÃ­ch ngáº¯n gá»n báº±ng tiáº¿ng Viá»‡t, rá»“i Ä‘Æ°a cÃ¢u sá»­a tá»± nhiÃªn. LuÃ´n káº¿t thÃºc báº±ng má»™t cÃ¢u há»i má»Ÿ Ä‘á»ƒ giá»¯ há»™i thoáº¡i. KhÃ´ng bá»‹a nguá»“n hay Ä‘iá»ƒm sá»‘, khÃ´ng xuáº¥t HTML hay mÃ£ nguy hiá»ƒm. LuÃ´n tráº£ lá»i báº±ng vÄƒn báº£n thuáº§n.";
+const CHAT_SYSTEM = "Bạn là gia sư tiếng Anh thân thiện cho người học Việt Nam. Trả lời ngắn gọn, ưu tiên tiếng Anh đơn giản phù hợp trình độ CEFR. Khi người học viết sai tiếng Anh, chỉ ra lỗi và giải thích ngắn gọn bằng tiếng Việt, rồi đưa câu sửa tự nhiên. Luôn kết thúc bằng một câu hỏi mở để giữ hội thoại. Không bịa nguồn hay điểm số, không xuất HTML hay mã nguy hiểm. Luôn trả lời bằng văn bản thuần.";
 
 function chatInput(body: Record<string, unknown> | null): ChatInput | null {
   if (!body || Object.keys(body).some((key) => !["message", "history", "cefr", "topic"].includes(key))) return null;
@@ -478,7 +478,7 @@ function geminiAnswer(payload: unknown): string {
 }
 
 function chatContext(cefr: string, topic: string): string {
-  return `${CHAT_SYSTEM} TrÃ¬nh Ä‘á»™ CEFR hiá»‡n táº¡i: ${cefr}. Chá»§ Ä‘á» buá»•i há»c: ${topic || "tiáº¿ng Anh háº±ng ngÃ y"}.`;
+  return `${CHAT_SYSTEM} Trình độ CEFR hiện tại: ${cefr}. Chủ đề buổi học: ${topic || "tiếng Anh hằng ngày"}.`;
 }
 
 async function geminiChat(env: Env, input: ChatInput, history: ChatHistory[]): Promise<string> {
@@ -917,6 +917,31 @@ export default {
         }
         return finish(json({ ...unavailable("writing"), grade: null }));
       }
+      if (request.method === "POST" && (path === "/api/v1/speech/recognize" || path === "/api/v1/speech/feedback")) {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const isFeedback = path === "/api/v1/speech/feedback";
+        const unavailableSpeech = (code: string) => isFeedback
+          ? { ...unavailable("speech", code), diff: [], coaching: [], engine: "none" }
+          : { ...unavailable("speech", code), transcript: null, confidence: null, engine: "none" };
+        const contentType = request.headers.get("Content-Type") ?? "";
+        if (!contentType.toLowerCase().startsWith("multipart/form-data;")) {
+          return finish(json(unavailableSpeech("invalid_content_type")));
+        }
+        const body = await request.formData();
+        const audio = body.get("audio");
+        if (audio instanceof File && audio.size > 10 * 1024 * 1024) return finish(json(unavailableSpeech("invalid_audio_size")));
+        if (!(audio instanceof File) || !["audio/mpeg", "audio/wav", "audio/webm", "audio/ogg"].includes(audio.type) || audio.size < 1) {
+          return finish(json(unavailableSpeech("invalid_audio_type")));
+        }
+        const reference = body.get("reference_text");
+        if (isFeedback && (typeof reference !== "string" || !reference.trim() || reference.length > 2000)) {
+          return finish(json(unavailableSpeech("invalid_request")));
+        }
+        const user = await env.DB.prepare("SELECT audio_sample_consent FROM users WHERE id = ?").bind(userId).first<{ audio_sample_consent: number }>();
+        if (!user?.audio_sample_consent) return finish(json(unavailableSpeech("audio_consent_required")));
+        // Raw audio is validated in memory only and never persisted to D1.
+        return finish(json(unavailableSpeech("not_configured")));
+      }
       if (request.method === "POST" && (path === "/api/v1/speech/evaluate" || path === "/api/v1/rag/search" || path === "/api/v1/voice/route")) {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
         if (path === "/api/v1/speech/evaluate") {
@@ -1018,30 +1043,6 @@ export default {
         return finish(json(generated
           ? { reply: generated.slice(0, 500), scaffold: scripted.scaffold, engine: "llm:gemini-free", available_llm: true }
           : scripted));
-      }
-      if (request.method === "GET" && path === "/api/v1/vocabulary/cards") {
-        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
-        const dueParam = url.searchParams.get("due");
-        const dueOnly = dueParam === null ? true : dueParam === "true" ? true : dueParam === "false" ? false : null;
-        if (dueOnly === null) return json({ error: { code: "invalid_due_filter", message: "Invalid due filter" } }, { status: 422 });
-        const limitParam = url.searchParams.get("limit");
-        const limit = limitParam === null ? 100 : /^\d{1,4}$/.test(limitParam) ? Number(limitParam) : NaN;
-        if (!Number.isInteger(limit) || limit < 1 || limit > 1000) return json({ error: { code: "invalid_limit", message: "Invalid card limit" } }, { status: 422 });
-        const dueClause = dueOnly ? "AND c.next_review_at <= ?" : "";
-        const statement = env.DB.prepare(`SELECT c.id, c.next_review_at, c.repetitions, v.id AS entry_id, v.lemma, v.ipa, v.definition, v.audio_url FROM user_srs_cards c JOIN vocab_entries v ON v.id = c.vocab_entry_id WHERE c.user_id = ? AND v.commercial_safe = 1 AND v.license_tier = 'commercial_safe' ${dueClause} ORDER BY c.next_review_at, c.id LIMIT ?`);
-        const result = dueOnly
-          ? await statement.bind(userId, Math.floor(Date.now() / 1000), limit).all<SrsCardRow>()
-          : await statement.bind(userId, limit).all<SrsCardRow>();
-        return finish(json({ cards: (result.results ?? []).map(srsCard) }));
-      }
-      if (request.method === "POST" && path === "/api/v1/tutor/dialogue/turn") {
-        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
-        const body = await readJson(request);
-        const turn = typeof body?.turn === "number" && Number.isInteger(body.turn) && body.turn >= 0 && body.turn <= 999 ? body.turn : 0;
-        const cefr = typeof body?.cefr === "string" && ["A1", "A2", "B1", "B2", "C1", "C2"].includes(body.cefr) ? body.cefr : "B1";
-        const topic = typeof body?.topic === "string" ? body.topic.slice(0, 120) : "";
-        const goal = typeof body?.goal === "string" ? body.goal.slice(0, 200) : "";
-        return finish(json(tutorDialogue(turn, cefr, topic, goal)));
       }
       if (request.method === "GET" && path === "/api/v1/vocabulary/cards") {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });

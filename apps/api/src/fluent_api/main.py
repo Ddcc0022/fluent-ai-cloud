@@ -56,6 +56,7 @@ from fluent_api.schemas import (
     UserOut,
 )
 from fluent_api.studios import register_studio_routes
+from fluent_api.speech_routes import register_speech_routes
 from fluent_api.tutor_routes import register_tutor_routes
 
 
@@ -329,6 +330,8 @@ def build_app(
             raise HTTPException(status_code=429, detail="Too many service requests")
         recent.append(now)
         gateway_requests[user_id] = recent
+
+    register_speech_routes(app, account_dep=current_account, settings=settings)
 
     register_gateway_routes(
         app,

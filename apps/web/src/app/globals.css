@@ -773,3 +773,24 @@ kbd { padding: 2px 5px; border: 1px solid #d9e0d2; border-radius: 4px; color: #4
   .chat-topic-field input { width: 100%; }
   .chat-message { max-width: 95%; }
 }
+
+/* Push-to-talk call */
+.call-push { display: grid; gap: 12px; }
+.call-settings { display: flex; flex-wrap: wrap; gap: 12px; }
+.call-settings .call-setting { display: grid; gap: 5px; margin: 0; min-width: 180px; flex: 1; }
+.call-settings input { min-height: 39px; padding: 8px 11px; border: 1px solid #d9e3d1; border-radius: 10px; background: #fff; color: #33453a; font: inherit; }
+.call-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.call-waveform { display: flex; align-items: flex-end; gap: 4px; height: 42px; padding: 4px 10px; border: 1px solid #e2eadc; border-radius: 12px; background: #f7faf4; }
+.call-waveform i { width: 5px; min-height: 4px; max-height: 100%; border-radius: 4px; background: var(--brand); }
+.call-waveform span { margin-left: auto; align-self: center; color: #6a7f6c; font-size: .66rem; }
+.call-transcript { overflow-x: auto; }
+.call-transcript table { width: 100%; border-collapse: collapse; font-size: .76rem; line-height: 1.6; }
+.call-transcript th, .call-transcript td { padding: 8px 10px; border-bottom: 1px solid #e2eadc; text-align: left; vertical-align: top; }
+.call-transcript thead th { color: #6a7f6c; font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; }
+.call-turn-user th { color: var(--brand-dark); font-weight: 750; }
+.call-turn-ai th { color: #4c6850; }
+.call-turn small { color: #8a9a88; font-size: .6rem; }
+.call-engines { display: flex; flex-wrap: wrap; gap: 14px; color: #78906b; font-size: .64rem; }
+.call-summary { padding: 12px 14px; border: 1px solid #dbe6d6; border-radius: 12px; background: #f7faf4; }
+.call-summary h3 { margin: 0 0 6px; font: 500 1.02rem Georgia, serif; color: #33453a; }
+.call-summary p { margin: 4px 0; color: #4c6850; font-size: .72rem; }
