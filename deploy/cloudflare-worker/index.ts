@@ -121,6 +121,69 @@ function srsCard(row: SrsCardRow) {
   };
 }
 
+type DictationDiff = { value: string; kind: "correct" | "missing" | "extra" | "mismatch" };
+
+function dictationWords(value: string): string[] {
+  return (value.toLowerCase().replace(/[’]/g, "'").match(/[a-z0-9]+(?:'[a-z0-9]+)*/g) ?? []);
+}
+
+function gradeDictation(reference: string, submitted: string) {
+  const expected = dictationWords(reference);
+  const actual = dictationWords(submitted);
+  // LCS/Myers-equivalent token diff. This D1 prototype intentionally implements
+  // the deterministic word diff only; it does not claim an ASR model score.
+  const rows = expected.length + 1;
+  const cols = actual.length + 1;
+  const dp = Array.from({ length: rows }, () => new Uint16Array(cols));
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      dp[i]![j] = expected[i - 1] === actual[j - 1]
+        ? (dp[i - 1]![j - 1]! + 1)
+        : Math.max(dp[i - 1]![j]!, dp[i]![j - 1]!);
+    }
+  }
+  const parts: DictationDiff[] = [];
+  const add = (kind: DictationDiff["kind"], value: string[]) => {
+    if (!value.length) return;
+    const text = value.join(" ").slice(0, 400);
+    const last = parts[parts.length - 1];
+    if (last && last.kind === kind) last.value = `${last.value} ${text}`.slice(0, 400);
+    else if (parts.length < 600) parts.push({ value: text, kind });
+  };
+  let i = expected.length;
+  let j = actual.length;
+  const reverse: DictationDiff[] = [];
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && expected[i - 1] === actual[j - 1]) {
+      reverse.push({ value: expected[i - 1]!, kind: "correct" }); i--; j--;
+    } else if (j > 0 && (i === 0 || dp[i]![j - 1]! >= dp[i - 1]![j]!)) {
+      reverse.push({ value: actual[j - 1]!, kind: "extra" }); j--;
+    } else {
+      reverse.push({ value: expected[i - 1]!, kind: "missing" }); i--;
+    }
+  }
+  reverse.reverse();
+  for (const part of reverse) add(part.kind, part.value.split(" "));
+  const correct = dp[expected.length]![actual.length]!;
+  const score = expected.length ? Math.round((100 * correct / expected.length) * 100) / 100 : (actual.length ? 0 : 100);
+  const feedback: string[] = [];
+  if (score < 100) feedback.push("Có từ chưa khớp; hãy nghe lại đoạn ngắn.");
+  return { score, difference: parts.slice(0, 600), feedback: feedback.slice(0, 20) };
+}
+
+const serviceNames = ["writing", "speech", "voice", "rag"] as const;
+type GatewayService = typeof serviceNames[number];
+const unavailable = (service: GatewayService, code = "not_configured") => ({
+  available: false, service, code, message: `${service} service is unavailable`,
+});
+const serviceReadiness = (service: GatewayService) => ({
+  available: false, service, capabilities: [{ name: service, available: false, state: "unconfigured" }],
+});
+const writingStats = {
+  word_count: 0, sentence_count: 0, average_sentence_length: 0, type_token_ratio: 0,
+  cefr_distribution: { A1: 0, A2: 0, B1: 0, B2: 0, C1: 0, C2: 0 }, repeated_words: [],
+};
+
 const QUESTIONS = [
   { id: "a1-greeting", level: "A1", prompt: "Which sentence is a greeting?", choices: ["Good morning.", "Yesterday was rainy.", "I finished the report."], answer: 0 },
   { id: "a2-routine", level: "A2", prompt: "She ___ to work by bus every day.", choices: ["go", "goes", "going"], answer: 1 },
@@ -137,7 +200,7 @@ export default {
     const cors: Record<string, string> = allowed ? {
       "Access-Control-Allow-Origin": WEB_ORIGIN,
       "Access-Control-Allow-Credentials": "true",
-      "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Authorization, Content-Type",
       "Vary": "Origin",
     } : { "Vary": "Origin" };
@@ -156,7 +219,7 @@ export default {
     const cors: Record<string, string> = allowed ? {
       "Access-Control-Allow-Origin": WEB_ORIGIN,
       "Access-Control-Allow-Credentials": "true",
-      "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Authorization, Content-Type",
       "Vary": "Origin",
     } : { "Vary": "Origin" };
@@ -222,6 +285,75 @@ export default {
         return finish(new Response(null, { status: 204, headers: { "Set-Cookie": "fluent_refresh=; HttpOnly; SameSite=None; Path=/; Max-Age=0; Secure" } }));
       }
       const userId = await owner(request, env);
+      if (path.startsWith("/api/v1/privacy/") && !userId) {
+        return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+      }
+      if (path === "/api/v1/privacy/consent" && request.method === "GET") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const user = await env.DB.prepare("SELECT audio_sample_consent, consent_policy_version, consent_recorded_at FROM users WHERE id = ?").bind(userId).first<Record<string, unknown>>();
+        return json({
+          audio_sample_consent: Boolean(user?.audio_sample_consent), policy_version: user?.consent_policy_version ?? null,
+          consent_recorded_at: user?.consent_recorded_at ?? null,
+          history: [{ audio_sample_consent: Boolean(user?.audio_sample_consent),
+            policy_version: user?.consent_policy_version ?? "privacy-v1",
+            action: "current", created_at: user?.consent_recorded_at ?? 0 }],
+        });
+      }
+      if (path === "/api/v1/privacy/consent" && request.method === "PATCH") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const body = await readJson(request);
+        if (!body || Object.keys(body).some((key) => !["audio_sample_consent", "policy_version"].includes(key))
+            || typeof body.audio_sample_consent !== "boolean"
+            || (body.policy_version !== undefined && body.policy_version !== "privacy-v1")) {
+          return json({ error: { code: "invalid_consent", message: "Invalid privacy consent" } }, { status: 422 });
+        }
+        const now = Math.floor(Date.now() / 1000);
+        const consent = body.audio_sample_consent ? 1 : 0;
+        await env.DB.prepare("UPDATE users SET audio_sample_consent = ?, consent_policy_version = ?, consent_recorded_at = ?, updated_at = ? WHERE id = ?").bind(consent, "privacy-v1", now, now, userId).run();
+        return json({ audio_sample_consent: Boolean(consent), policy_version: "privacy-v1", action: "set", created_at: now });
+      }
+      if (path === "/api/v1/privacy/export" && request.method === "GET") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const account = await publicUser(env.DB, userId);
+        const placements = await env.DB.prepare("SELECT status, answers FROM placement_attempts WHERE user_id = ? ORDER BY created_at").bind(userId).all<{ status: string; answers: string }>();
+        const cards = await env.DB.prepare("SELECT vocab_entry_id, interval_days, repetitions FROM user_srs_cards WHERE user_id = ? ORDER BY vocab_entry_id").bind(userId).all<{ vocab_entry_id: string; interval_days: number; repetitions: number }>();
+        const owner = account ? Object.fromEntries(Object.entries(account).filter(([key]) => key !== "password_hash")) : null;
+        const payload = {
+          schema_version: "fluent-export-v1", account: owner,
+          owner_records: {
+            placement_attempts: (placements.results ?? []).map((row) => ({ status: row.status, scoring_data: JSON.parse(row.answers || "{}") })),
+            srs_cards: cards.results ?? [], documents: [], document_chunks: [], pronunciation_samples: [],
+          },
+          consent_history: [],
+        };
+        const response = new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": 'attachment; filename="fluent-account.json"' } });
+        return finish(response);
+      }
+      if (path === "/api/v1/privacy/account" && request.method === "DELETE") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const body = await readJson(request);
+        if (body?.confirmation !== "DELETE MY DATA") return json({ error: { code: "invalid_confirmation", message: "Explicit deletion confirmation required" } }, { status: 422 });
+        await env.DB.prepare("DELETE FROM user_srs_cards WHERE user_id = ?").bind(userId).run();
+        await env.DB.prepare("DELETE FROM placement_attempts WHERE user_id = ?").bind(userId).run();
+        await env.DB.prepare("DELETE FROM cloud_sessions WHERE user_id = ?").bind(userId).run();
+        await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId).run();
+        return finish(json({ deleted: true, deleted_records: 1 }));
+      }
+      if (path === "/api/v1/dictation/grade" && request.method === "POST") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const body = await readJson(request);
+        if (!body || typeof body.lesson_id !== "string" || typeof body.segment_id !== "string"
+            || typeof body.text !== "string" || body.text.length > 8000 || !body.lesson_id.trim() || !body.segment_id.trim()) {
+          return json({ error: { code: "invalid_dictation", message: "Invalid dictation request" } }, { status: 422 });
+        }
+        const segment = await env.DB.prepare("SELECT s.transcript, l.skill FROM lesson_segments s JOIN lessons l ON l.id = s.lesson_id WHERE s.lesson_id = ? AND s.id = ? AND l.commercial_safe = 1 AND l.license_tier = 'commercial_safe'").bind(body.lesson_id, body.segment_id).first<{ transcript: string; skill: string }>();
+        if (!segment) return json({ error: { code: "not_found", message: "Commercial-safe lesson segment not found" } }, { status: 404 });
+        // The D1 reading segments are lightweight rows; the standalone listening/
+        // dictation transcription catalog is not present yet. Do not pretend
+        // reading text is a listening exercise merely to return a score.
+        if (segment.skill !== "listening") return json({ error: { code: "not_found", message: "Commercial-safe listening segment not found" } }, { status: 404 });
+        return finish(json(gradeDictation(segment.transcript, body.text)));
+      }
       if (path === "/api/v1/auth/me" && request.method === "GET") {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
         return json(await publicUser(env.DB, userId));
@@ -313,6 +445,106 @@ export default {
           } catch { return []; }
         });
         return finish(json(questions));
+      }
+      if (request.method === "GET" && path === "/api/v1/lessons") {
+        const skill = url.searchParams.get("skill") ?? "listening";
+        const cefr = url.searchParams.get("cefr");
+        const limitText = url.searchParams.get("limit") ?? "50";
+        if (!/^[a-z]{1,16}$/.test(skill) || !/^\d{1,3}$/.test(limitText)
+            || Number(limitText) < 1 || Number(limitText) > 100
+            || (cefr !== null && !["A1", "A2", "B1", "B2", "C1", "C2"].includes(cefr))
+            || (url.searchParams.get("commercial_safe") !== null && url.searchParams.get("commercial_safe") !== "true")) {
+          return json({ error: { code: "invalid_lesson_filter", message: "Invalid lesson filter" } }, { status: 422 });
+        }
+        const statement = cefr
+          ? env.DB.prepare("SELECT id, title, cefr_level AS level, stream_url AS audio_url FROM lessons WHERE skill = ? AND cefr_level = ? AND commercial_safe = 1 AND license_tier = 'commercial_safe' ORDER BY created_at DESC, id LIMIT ?").bind(skill, cefr, Number(limitText))
+          : env.DB.prepare("SELECT id, title, cefr_level AS level, stream_url AS audio_url FROM lessons WHERE skill = ? AND commercial_safe = 1 AND license_tier = 'commercial_safe' ORDER BY created_at DESC, id LIMIT ?").bind(skill, Number(limitText));
+        const result = await statement.all<{ id: string; title: string; level: string; audio_url: string }>();
+        return json({ items: (result.results ?? []).filter((row) => /^https?:\/\//.test(row.audio_url)) });
+      }
+      if (request.method === "GET" && path.startsWith("/api/v1/lessons/")) {
+        // Listening lessons are part of the same static-Pages API surface.
+        // Return only commercial-safe rows, including segment timing for WaveSurfer.
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const lessonId = decodeURIComponent(path.slice("/api/v1/lessons/".length));
+        if (!lessonId || lessonId.length > 120 || lessonId.includes("/")) return json({ error: { code: "invalid_lesson", message: "Invalid lesson identifier" } }, { status: 422 });
+        const lesson = await env.DB.prepare("SELECT id, title, cefr_level AS level, stream_url AS audio_url, source_name FROM lessons WHERE id = ? AND skill = 'listening' AND commercial_safe = 1 AND license_tier = 'commercial_safe'").bind(lessonId).first<{ id: string; title: string; level: string; audio_url: string; source_name: string }>();
+        if (!lesson || !/^https?:\/\//.test(lesson.audio_url)) return json({ error: { code: "not_found", message: "Playable commercial-safe lesson not found" } }, { status: 404 });
+        const segments = await env.DB.prepare("SELECT id, start_ms, end_ms, transcript FROM lesson_segments WHERE lesson_id = ? ORDER BY start_ms, end_ms LIMIT 350").bind(lessonId).all<{ id: string; start_ms: number; end_ms: number; transcript: string }>();
+        if (!(segments.results ?? []).length) return json({ error: { code: "not_found", message: "Playable lesson segments not found" } }, { status: 404 });
+        return finish(json({ ...lesson, segments: segments.results ?? [] }));
+      }
+      if (request.method === "GET" && path.startsWith("/api/v1/services/") && path.endsWith("/readiness")) {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const service = path.slice("/api/v1/services/".length, -"/readiness".length);
+        if (!serviceNames.includes(service as GatewayService)) return json({ error: { code: "not_found", message: "Unknown service" } }, { status: 404 });
+        return finish(json(serviceReadiness(service as GatewayService)));
+      }
+      if (path === "/api/v1/writing/quick-check" && request.method === "POST") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const body = await readJson(request);
+        if (!body || typeof body.text !== "string" || !body.text.trim() || body.text.length > 20000
+            || (body.language !== undefined && body.language !== "en-US" && body.language !== "en-GB")) {
+          return json({ error: { code: "invalid_writing", message: "Invalid writing request" } }, { status: 422 });
+        }
+        return finish(json({ matches: [], stats: { ...writingStats }, grammar: unavailable("writing") }));
+      }
+      if (path === "/api/v1/writing/deep-grade" && request.method === "POST") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const body = await readJson(request);
+        if (!body || typeof body.text !== "string" || !body.text.trim() || body.text.length > 20000
+            || typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 8000
+            || (body.standard !== undefined && body.standard !== "ielts" && body.standard !== "cefr")
+            || (body.rubric !== undefined && !["TR", "CC", "LR", "GRA"].includes(String(body.rubric)))) {
+          return json({ error: { code: "invalid_writing", message: "Invalid writing request" } }, { status: 422 });
+        }
+        return finish(json({ ...unavailable("writing"), grade: null }));
+      }
+      if (request.method === "POST" && (path === "/api/v1/speech/evaluate" || path === "/api/v1/rag/search" || path === "/api/v1/voice/route")) {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        if (path === "/api/v1/speech/evaluate") {
+          const contentType = request.headers.get("Content-Type") ?? "";
+          if (!contentType.toLowerCase().startsWith("multipart/form-data;")) {
+            return finish(json({ ...unavailable("speech", "invalid_content_type"), status: "unavailable", segment_id: "", words: [], coaching_vi: [] }));
+          }
+          const body = await request.formData();
+          const audio = body.get("audio");
+          const reference = body.get("reference_text");
+          const segment = body.get("segment_id");
+          if (!(audio instanceof File) || !["audio/mpeg", "audio/wav", "audio/webm", "audio/ogg"].includes(audio.type)
+              || audio.size < 1 || audio.size > 10 * 1024 * 1024 || typeof reference !== "string"
+              || !reference.trim() || reference.length > 2000 || typeof segment !== "string"
+              || !segment.trim() || segment.length > 120) {
+            return finish(json({ ...unavailable("speech", "invalid_audio"), status: "unavailable", segment_id: "", words: [], coaching_vi: [] }));
+          }
+          const user = await env.DB.prepare("SELECT audio_sample_consent FROM users WHERE id = ?").bind(userId).first<{ audio_sample_consent: number }>();
+          if (!user?.audio_sample_consent) return finish(json({ ...unavailable("speech", "audio_consent_required"), status: "unavailable" }));
+          return finish(json({ ...unavailable("speech", "model_unavailable"), status: "unavailable", segment_id: segment, words: [], coaching_vi: [] }));
+        }
+        const body = await readJson(request);
+        if (path === "/api/v1/rag/search") {
+          if (!body || typeof body.query !== "string" || !body.query.trim() || body.query.length > 800
+              || body.scope !== "lesson_only" && body.scope !== "user_docs"
+              || Object.keys(body).some((key) => !["query", "scope", "top_k"].includes(key))) {
+            return json({ error: { code: "invalid_rag", message: "Invalid RAG search request" } }, { status: 422 });
+          }
+          return finish(json({ available: false, hits: [], service: "rag", code: "not_configured" }));
+        }
+        if (path === "/api/v1/voice/route") {
+          if (!body || (body.platform !== undefined && !["ios", "android", "windows", "macos", "linux", "unknown"].includes(String(body.platform)))) {
+            return json({ error: { code: "invalid_voice", message: "Invalid voice route request" } }, { status: 422 });
+          }
+          return finish(json({ available: false, service: "voice", code: "not_configured",
+            branch: "unavailable", transport: null, model_download_bytes: 0, explicit_user_choice: false, fallback_chain: [], reason: "voice service is unavailable" }));
+        }
+      }
+      if (request.method === "GET" && path.startsWith("/api/v1/video-studies/") && !path.endsWith("/notes")) {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        return json({ error: { code: "not_implemented", message: "Video study source is not configured" } }, { status: 501 });
+      }
+      if (request.method === "POST" && path.startsWith("/api/v1/video-studies/") && path.endsWith("/notes")) {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        return json({ error: { code: "not_implemented", message: "Video study source is not configured" } }, { status: 501 });
       }
       if (request.method === "GET" && path === "/api/v1/vocabulary/cards") {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
