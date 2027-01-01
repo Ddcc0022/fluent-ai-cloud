@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { EmptyStage, ServiceReadinessPanel, StudioPlusPage } from "@/components/learn/studio-plus-ui";
+import { PushToTalkCall } from "@/components/call/push-to-talk-call";
 import { StoreBadge, StoreButton } from "@/components/ui/primitives";
 
 export default function CallSetup() {
@@ -21,6 +22,7 @@ export default function CallSetup() {
       <div className="call-toggles"><label><input type="checkbox" checked={captions} onChange={(event) => setCaptions(event.target.checked)} />{t("callCaptions")}</label><label><input type="checkbox" checked={corrections} onChange={(event) => setCorrections(event.target.checked)} />{t("callCorrections")}</label></div>
     </section>
     <EmptyStage label={t("serviceStatus")} title={t("callMissing")} copy={t("callMissingCopy")} action={<StoreButton disabled>{t("callStart")}</StoreButton>} />
+    <PushToTalkCall />
     <section className="plus-panel call-transport"><div><p className="learn-section-label">02 / {t("callLocal")}</p><h2>{t("callLocal")}</h2><p className="plus-note">{t("callLocalCopy")}</p></div><Link className="secondary" href="/call-local">{t("callLocalPreview")} <span aria-hidden="true">→</span></Link></section>
     <p className="plus-note">{t("callStartHint")}</p><StoreBadge tone="sun">{t("status")}</StoreBadge>
   </StudioPlusPage>;
