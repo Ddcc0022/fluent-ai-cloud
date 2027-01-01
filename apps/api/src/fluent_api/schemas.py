@@ -256,3 +256,95 @@ class PlacementResultOut(BaseModel):
     total: int
     cefr_level: str
     demo_only: bool = True
+
+
+# --- AI tutor (deterministic, grounded; see fluent_api.ai_tutor) ---
+
+
+class TutorSpanOut(BaseModel):
+    kind: Literal["word", "sentence"]
+    text: str
+    start: int
+    end: int
+    detail: dict[str, object] = Field(default_factory=dict)
+
+
+class TutorGrammarMatchOut(BaseModel):
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    rule: str
+    message_vi: str
+    replacements: list[str] = Field(default_factory=list, max_length=8)
+    evidence: str
+
+
+class TutorTextIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=8000)
+    cefr: Literal["A1", "A2", "B1", "B2", "C1", "C2"] | None = None
+
+
+class TutorTextOut(BaseModel):
+    spans: list[TutorSpanOut] = Field(max_length=24)
+    grammar: list[TutorGrammarMatchOut] = Field(max_length=40)
+    stats: WritingStatsOut
+    engine: str = "deterministic-rules-v1"
+
+
+class TutorSegmentFeedbackIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lesson_id: str = Field(min_length=1, max_length=120)
+    segment_id: str = Field(min_length=1, max_length=120)
+    transcript: str = Field(min_length=1, max_length=4000)
+
+
+class TutorWordDiffOut(BaseModel):
+    value: str
+    kind: Literal["correct", "missing", "extra", "mismatch"]
+
+
+class TutorSegmentFeedbackOut(BaseModel):
+    score: float = Field(ge=0, le=100)
+    difference: list[TutorWordDiffOut] = Field(max_length=2000)
+    feedback: list[str] = Field(max_length=24)
+    phonemes: list[dict[str, str]] = Field(max_length=24)
+    reference: str
+    source_name: str
+    engine: str = "deterministic-diff-v1"
+
+
+class TutorSearchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: str = Field(min_length=2, max_length=300)
+    limit: int = Field(default=5, ge=1, le=10)
+
+
+class TutorHitOut(BaseModel):
+    kind: Literal["lesson", "vocabulary"]
+    id: str
+    title: str
+    level: str | None = None
+    score: float = Field(ge=0, le=1)
+    snippet: str
+    source_name: str
+
+
+class TutorSearchOut(BaseModel):
+    hits: list[TutorHitOut] = Field(max_length=10)
+    engine: str = "catalog-keyword-v1"
+
+
+class TutorDialogueIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    turn: int = Field(default=0, ge=0, le=999)
+    cefr: Literal["A1", "A2", "B1", "B2", "C1", "C2"] = "B1"
+    topic: str = Field(default="", max_length=120)
+    goal: str = Field(default="", max_length=200)
+
+
+class TutorDialogueOut(BaseModel):
+    reply: str
+    scaffold: str
+    engine: str
+    available_llm: bool = False
+

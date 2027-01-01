@@ -1,6 +1,7 @@
-from fluent_api.quotas import db_limit_from_settings, require_cloud_quota
-from fastapi import HTTPException
 import pytest
+from fastapi import HTTPException
+
+from fluent_api.quotas import db_limit_from_settings, require_cloud_quota
 
 
 def test_cloud_quota_fails_closed_and_cannot_exceed_floor():

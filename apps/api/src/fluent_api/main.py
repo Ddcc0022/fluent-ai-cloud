@@ -54,6 +54,7 @@ from fluent_api.schemas import (
     UserOut,
 )
 from fluent_api.studios import register_studio_routes
+from fluent_api.tutor_routes import register_tutor_routes
 
 
 def build_app(
@@ -339,6 +340,8 @@ def build_app(
         app, session_dep=session_dep, account_dep=current_account,
         capacity_dep=ensure_db_capacity,
     )
+
+    register_tutor_routes(app, session_dep=session_dep, account_dep=current_account)
 
     @app.get("/api/v1/placement/current", response_model=PlacementAttemptOut)
     async def placement_current(claims: CurrentUser, session: SessionDep) -> PlacementAttemptOut:

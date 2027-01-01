@@ -1,16 +1,12 @@
-from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import inspect, Text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import StaticPool
 import pytest
-import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import Text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
 
-from fluent_api.auth import issue_refresh, set_refresh_cookie
-from fluent_api.models import Base, DocumentChunk, RefreshToken, User
 from fluent_api.main import build_app
-from fluent_api.schemas import RegisterIn
+from fluent_api.models import Base, DocumentChunk
 
 
 @pytest.mark.asyncio

@@ -1,9 +1,9 @@
 import pytest
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
 
 from fluent_api.main import build_app
-from fluent_api.retry import retry_cloud_operation
 from fluent_api.placement_bank import QUESTIONS
+from fluent_api.retry import retry_cloud_operation
 
 
 @pytest.mark.asyncio
