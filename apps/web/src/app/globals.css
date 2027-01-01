@@ -767,6 +767,25 @@ kbd { padding: 2px 5px; border: 1px solid #d9e0d2; border-radius: 4px; color: #4
 /* Reading pagination */
 .reading-more { display: flex; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
 .reading-more span { font-size: .68rem; color: #6a7f6c; }
+.reading-filters .reading-filters-search { min-width: 240px; flex: 1; }
+.reading-library-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 15px; color: #5b6d5c; font-size: .68rem; }
+.reading-library-meta .reading-count { margin: 0; }
+.reading-library-meta .reading-count strong { font: 500 1.35rem Georgia, serif; color: var(--brand-dark); margin-right: 4px; }
+.reading-visible { color: #6a7f6c; }
+.reading-query-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 999px; background: #eef5e9; color: var(--brand-dark); }
+.reading-query-chip button { border: 0; padding: 0; background: transparent; color: var(--brand-dark); font: inherit; font-size: .62rem; text-decoration: underline; cursor: pointer; }
+.reading-empty { display: grid; justify-items: start; gap: 8px; padding: 22px 4px 6px; }
+.reading-empty h3 { margin: 0; font: 500 1.2rem Georgia, serif; }
+.reading-empty p { margin: 0; color: #6a7f6c; font-size: .72rem; max-width: 52ch; }
+.reading-empty .learn-empty-dot { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: #eef5e9; color: var(--brand-dark); font: 600 .7rem Georgia, serif; }
+.reading-pages { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 2px; }
+.reading-page-btn { min-width: 27px; height: 27px; padding: 0 6px; border: 1px solid #d6e1cd; border-radius: 6px; background: #fff; color: #4d6b4e; font-size: .63rem; cursor: pointer; }
+.reading-page-btn:hover { border-color: var(--brand); }
+.reading-page-btn[aria-current="true"] { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 750; }
+.reading-page-btn:disabled { opacity: .5; cursor: not-allowed; }
+.reading-end { margin: 14px 0 0; color: #6a7f6c; font-size: .66rem; }
+.reading-end .dictation-link { margin-left: 8px; }
+@media (max-width: 560px) { .reading-filters .reading-filters-search { min-width: 100%; flex: none; } }
 
 /* AI chat tutor */
 .chat-panel { display: grid; gap: 14px; }
