@@ -38,7 +38,7 @@ jobs:
         run: |
           import json
           from pathlib import Path
-          p = Path('artifacts/data-evidence/latest.json')
+          p = Path('../../artifacts/data-evidence/latest.json')
           data = json.loads(p.read_text(encoding='utf-8'))
           assert data['cloud_only'] is True
           assert data['local_dataset_download'] is False
@@ -50,7 +50,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: data-evidence-${{ github.run_id }}
-          path: artifacts/data-evidence/latest.json
+          path: ../../artifacts/data-evidence/latest.json
           if-no-files-found: error
           retention-days: 30
       - name: Commit evidence on main
