@@ -23,7 +23,6 @@ from fluent_api.auth import (
     rotate_refresh,
     set_refresh_cookie,
 )
-from fluent_api.chat_routes import register_chat_routes
 from fluent_api.config import Settings, get_settings
 from fluent_api.data_ledger_routes import register_data_ledger_routes
 from fluent_api.db import create_engine, create_sessionmaker, db_size_bytes
@@ -120,8 +119,7 @@ def build_app(
         request.state.request_id = str(uuid4())
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
-        if not response.headers.get("content-type", "").startswith("text/event-stream"):
-            response.headers["Cache-Control"] = "no-store"
+        response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.exception_handler(HTTPException)
@@ -347,28 +345,7 @@ def build_app(
         capacity_dep=ensure_db_capacity,
     )
 
-    register_tutor_routes(
-        app, session_dep=session_dep, account_dep=current_account,
-        settings=settings, client_dep=gateway_client_dep,
-    )
-
-    async def current_account_for_chat(
-        session: SessionDep,
-        claims: Annotated[User, Depends(current_user)],
-    ) -> User:
-        return await ensure_account(session, claims)
-
-    async def chat_limit(request: Request, _session: SessionDep,
-                         account: Annotated[User, Depends(current_account_for_chat)]) -> None:
-        request.state.gateway_user_id = account.id
-        await limit_gateway_calls(_session, request, "chat")
-
-    register_chat_routes(
-        app, account_dep=current_account_for_chat, limit_dep=chat_limit,
-        settings=settings, client_dep=gateway_client_dep,
-    )
-
-
+    register_tutor_routes(app, session_dep=session_dep, account_dep=current_account)
 
     register_data_ledger_routes(app)
 

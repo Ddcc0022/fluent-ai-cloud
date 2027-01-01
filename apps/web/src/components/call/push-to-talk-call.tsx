@@ -41,7 +41,7 @@ export function PushToTalkCall() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [ended, setEnded] = useState(false);
-  const [summary, setSummary] = useState<{ words: string[]; score: number | null; userOnlyWords?: boolean } | null>(null);
+  const [summary, setSummary] = useState<{ words: string[]; userTurns: number } | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -182,11 +182,8 @@ export function PushToTalkCall() {
     setEnded(true); setStatus("idle");
     const userTurns = turns.filter((item) => item.role === "user").length;
     const words = newWords(turns);
-    setSummary({ words, score: userTurns > 0 ? Math.min(100, userTurns * 20) : null });
-    if (userTurns > 0 && listeningSupported) {
-      // Feedback is optional and server-backed; a missing result is shown, never invented.
-      setNotice(t("callSummaryScoreMethod"));
-    }
+    setSummary({ words, userTurns });
+    if (userTurns > 0) setNotice(t("callResultUnavailable"));
   }
 
   return <section className="plus-panel call-push">
@@ -214,8 +211,8 @@ export function PushToTalkCall() {
     <div className="call-engines"><span>{t("callAsrEngine")}: {engineAsr}</span><span>{t("callTtsEngine")}: {engineTts}</span></div>
     {(ended || summary) && <section className="call-summary" aria-label={t("callSummary")}>
       <h3>{t("callSummary")}</h3>
-      {summary && summary.words.length > 0 && <p><strong>{t("callSummaryVocab")}:</strong> {summary.words.join(", ")}</p>}
-      {summary && summary.score !== null ? <p><strong>{t("callSummaryScore")}:</strong> {summary.score} · {t("callSummaryScoreMethod")}</p> : <p>{t("callSummaryEmpty")}</p>}
+      {summary && <p><strong>{t("callSummaryVocab")}:</strong> {summary.words.length > 0 ? summary.words.join(", ") : "—"}</p>}
+      {summary ? <p><strong>{t("callSummaryScore")}:</strong> {t("callSummaryScoreNone")}</p> : <p>{t("callSummaryEmpty")}</p>}
     </section>}
   </section>;
 }
