@@ -672,7 +672,16 @@ export default {
             || (body.language !== undefined && body.language !== "en-US" && body.language !== "en-GB")) {
           return json({ error: { code: "invalid_writing", message: "Invalid writing request" } }, { status: 422 });
         }
-        return finish(json({ matches: [], stats: { ...writingStats }, grammar: unavailable("writing") }));
+        const local = tutorAnalyze(body.text, null);
+        return finish(json({
+          matches: local.grammar.map((m) => ({
+            offset: m.start, length: m.end - m.start, message: m.message_vi, short_message: m.rule,
+            replacements: m.replacements, context: m.evidence.slice(0, 120), rule_id: `core.${m.rule}`,
+            rule_description: m.rule.replace("_", " "), rule_type: "grammar", highlight_color: "orange",
+          })),
+          stats: local.stats,
+          grammar: { available: true, code: "local_rules", message: "Checked by the core API deterministic rules (not LanguageTool)." },
+        }));
       }
       if (path === "/api/v1/writing/deep-grade" && request.method === "POST") {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
