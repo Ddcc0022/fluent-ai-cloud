@@ -48,7 +48,6 @@ jobs:
           print('dataset_count=', data['dataset_count'], 'status=', data['status'])
       - name: Upload evidence artifact
         uses: actions/upload-artifact@v4
-        working-directory: .
         with:
           name: data-evidence-${{ github.run_id }}
           path: artifacts/data-evidence/latest.json
