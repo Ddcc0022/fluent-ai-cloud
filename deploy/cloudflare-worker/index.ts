@@ -148,7 +148,7 @@ export default {
     try {
       if (request.method === "GET" && path === "/healthz") {
         const db = await env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>();
-        return finish(json({ status: "ok", database: db?.ok === 1 ? "connected" : "unavailable", provider: "cloudflare-d1", api_surface: "prompt-1-minimal" }));
+        return finish(json({ status: "ok", database: db?.ok === 1 ? "connected" : "unavailable", provider: "cloudflare-d1", api_surface: "prompt-1-minimal+reading-vocab" }));
       }
       if (request.method === "POST" && path === "/api/v1/auth/register") {
         const body = await readJson(request);
@@ -242,6 +242,49 @@ export default {
         }
         await env.DB.prepare("UPDATE placement_attempts SET answers = ? WHERE id = ?").bind(JSON.stringify(answers), row.id).run();
         return json({ saved: true });
+      }
+      // Public commercial-safe reading catalog. These routes deliberately omit
+      // credentials and never expose research-only content.
+      if (request.method === "GET" && path === "/api/v1/reading") {
+        const cefr = url.searchParams.get("cefr");
+        const allowedCefr = cefr && ["A1", "A2", "B1", "B2", "C1", "C2"].includes(cefr) ? cefr : null;
+        const statement = allowedCefr
+          ? env.DB.prepare("SELECT id, title, cefr_level AS level FROM lessons WHERE skill = 'reading' AND commercial_safe = 1 AND license_tier = 'commercial_safe' AND cefr_level = ? ORDER BY created_at DESC, id LIMIT 100").bind(allowedCefr)
+          : env.DB.prepare("SELECT id, title, cefr_level AS level FROM lessons WHERE skill = 'reading' AND commercial_safe = 1 AND license_tier = 'commercial_safe' ORDER BY created_at DESC, id LIMIT 100");
+        const result = await statement.all<{ id: string; title: string; level: string }>();
+        return finish(json({ items: (result.results ?? []).map((row) => ({ id: row.id, title: row.title, topic: row.title.slice(0, 120), level: row.level })) }));
+      }
+      if (request.method === "GET" && path.startsWith("/api/v1/reading/") && !path.endsWith("/questions")) {
+        const lessonId = decodeURIComponent(path.slice("/api/v1/reading/".length));
+        const lesson = await env.DB.prepare("SELECT id, title, cefr_level AS level FROM lessons WHERE id = ? AND skill = 'reading' AND commercial_safe = 1 AND license_tier = 'commercial_safe'").bind(lessonId).first<{ id: string; title: string; level: string }>();
+        if (!lesson) return json({ error: { code: "not_found", message: "Reading text not found" } }, { status: 404 });
+        const segments = await env.DB.prepare("SELECT transcript FROM lesson_segments WHERE lesson_id = ? ORDER BY start_ms, end_ms LIMIT 50").bind(lessonId).all<{ transcript: string }>();
+        const sections = (segments.results ?? []).map((segment, segmentIndex) => {
+          let paragraphIndex = 0;
+          const paragraphs: Array<Array<{ id: string; text: string }>> = [];
+          for (const paragraph of segment.transcript.split("\n")) {
+            if (!paragraph.trim()) continue;
+            const words = paragraph.trim().split(/\s+/).slice(0, 500);
+            paragraphs.push(words.map((word, wordIndex) => ({ id: `s${segmentIndex}-p${paragraphIndex}-w${wordIndex}`, text: word.slice(0, 120) })));
+            paragraphIndex += 1;
+          }
+          return { paragraphs };
+        }).filter((section) => section.paragraphs.length > 0);
+        if (sections.length === 0) return json({ error: { code: "not_found", message: "Reading text not found" } }, { status: 404 });
+        return finish(json({ id: lesson.id, title: lesson.title, level: lesson.level, topic: lesson.title.slice(0, 120), sections: sections.slice(0, 12), known_vocab_percent: null }));
+      }
+      if (request.method === "GET" && path.startsWith("/api/v1/reading/") && path.endsWith("/questions")) {
+        const lessonId = decodeURIComponent(path.slice("/api/v1/reading/".length, -"/questions".length));
+        const exists = await env.DB.prepare("SELECT id FROM lessons WHERE id = ? AND skill = 'reading' AND commercial_safe = 1").bind(lessonId).first<{ id: string }>();
+        if (!exists) return json({ error: { code: "not_found", message: "Reading text not found" } }, { status: 404 });
+        return finish(json([]));
+      }
+      if (request.method === "GET" && path.startsWith("/api/v1/vocabulary/") && path !== "/api/v1/vocabulary/cards") {
+        const term = decodeURIComponent(path.slice("/api/v1/vocabulary/".length)).trim().toLowerCase();
+        if (!term || term.length > 120) return json({ error: { code: "invalid_vocabulary", message: "Invalid vocabulary identifier" } }, { status: 422 });
+        const entry = await env.DB.prepare("SELECT id, lemma AS term, COALESCE(ipa, '') AS phonetic, definition AS meaning, audio_url FROM vocab_entries WHERE (id = ? OR lemma = ?) AND commercial_safe = 1 AND license_tier = 'commercial_safe' ORDER BY frequency_rank IS NULL, frequency_rank LIMIT 1").bind(term, term).first<{ id: string; term: string; phonetic: string; meaning: string; audio_url: string | null }>();
+        if (!entry) return json({ error: { code: "not_found", message: "Commercial-safe vocabulary entry not found" } }, { status: 404 });
+        return finish(json({ id: entry.id, term: entry.term, phonetic: entry.phonetic, meaning: entry.meaning, examples: [], synonyms: [], audio_url: entry.audio_url && /^https?:\/\//.test(entry.audio_url) ? entry.audio_url : null }));
       }
       return json({ error: { code: "not_found", message: "Route not found" } }, { status: 404 });
     } catch {

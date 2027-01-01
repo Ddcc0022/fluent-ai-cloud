@@ -1,10 +1,11 @@
-# Cloudflare Worker + D1 free-tier API (Prompt 1 minimal)
+# Cloudflare Worker + D1 free-tier API (Prompt 1 minimal + reading/vocabulary catalog)
 
-This is a minimal **Cloudflare Workers Free + D1 SQLite** API used to exercise
+This is a free **Cloudflare Workers Free + D1 SQLite** database API used to exercise
 real registration, JWT access tokens, PBKDF2 password hashes, HttpOnly refresh
-cookies/rotation and the A1–C2 demo placement from the static GitHub Pages
-preview. It is intentionally **not** the FastAPI/PostgreSQL/pgvector production
-backend: D1 cannot run the PostgreSQL schema, vector search or migrations.
+cookies/rotation, the A1–C2 demo placement and a small commercial-safe reading and
+vocabulary catalog from the static GitHub Pages preview. It is intentionally **not**
+the FastAPI/PostgreSQL/pgvector production backend: D1 cannot run the PostgreSQL
+schema, vector search or migrations.
 
 ## Current deployed endpoint
 
@@ -26,6 +27,7 @@ replace `database_id` in `wrangler.toml` with the returned ID, then:
 
 ```powershell
 npx wrangler d1 execute fluent-free --file schema-auth.sql --remote
+npx wrangler d1 execute fluent-free --file schema-learning.sql --remote
 npx wrangler secret put JWT_SECRET   # random secret >= 32 bytes, never commit it
 npx wrangler deploy --name fluent-ai-disposable-api
 ```
@@ -46,6 +48,11 @@ version and `GET /healthz` to verify the D1 binding.
 - `GET /api/v1/placement/current`, `PATCH /api/v1/placement/answers` → a
   fixed A1–C2 demo; authenticated and owner-scoped D1 rows. This is not a
   validated test.
+- `GET /api/v1/reading?cefr=A2&commercial_safe=true` and
+  `GET /api/v1/reading/{id}` → public commercial-safe reading catalog/text
+  from D1. `GET /api/v1/reading/{id}/questions` returns `[]` until questions
+  are ingested. `GET /api/v1/vocabulary/{term}` → public commercial-safe word
+  lookup from D1. These catalog reads do not need a session or credentials.
 - Cross-origin allowlist is only `https://ddcc0022.github.io`; credentials only
   for that origin. The Worker proxy/gateway of the FastAPI project remains
   separate.
