@@ -100,3 +100,14 @@
 ### Still open
 - Seeds (30 reading + 467 vocab) not yet applied to live D1; no Cloudflare/Render credentials here.
 - Big-data claims (2.185M audio hours, >300B CC pages, 390,951 curriculum units) remain catalogue-level — 56.24B upstream rows are live-verified metadata via `/api/v1/data/ledger`.
+## Round 6 — audio-hours measurement from public metadata (honest)
+- `pipelines/data-harvester/evidence/audio_hours.py`: for YODAS v3 (`espnet/yodas3.1`) sums `mean(length_ms) × num_rows` from datasets-server `/statistics` across the per-language `*_metadata` configs → `artifacts/data-evidence/audio-hours.json`.
+- **Measured**: 88 / 103 configs counted, 4,076,191 rows → **≈1,066.6 hours**. Spec claims YODAS v3 = 1,100,000 h. The datasets-server metadata only exposes ~4.07M rows, so the 1.1M-hour figure is the **upstream paper claim**, not what public metadata shows — recorded as a caveat, not silently asserted.
+- `/api/v1/data/ledger` now returns `audio_hours` {measured_hours, measurements, claimed_by_spec, caveat}; `/learn/data` shows "Âm thanh đã đo được" (measured vs claimed hours).
+- Tests: harvester 38, api 39, web 48; ruff clean (2 pre-existing B008 in auth.py); `next build` ok; commit b6c1aca.
+
+### Honest status of the objective numbers
+- **357.7M / 360.9M records**: live-verified upstream metadata = 56.24B rows across 33 datasets → exceeded (as metadata, `cloud_rows_stored=0`).
+- **2,185,056 audio hours**: measured ~1,067 h from public YODAS metadata; the full figure is an unverifiable spec claim (needs the upstream paper, not the exposed repo).
+- **Common Crawl >300B pages**: index-level only (131 collections).
+- **390,951 curriculum units**: not reached — seeds: 30 reading lessons + 467 vocab entries (SQL, not yet applied to live D1).
