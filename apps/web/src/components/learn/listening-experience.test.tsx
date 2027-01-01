@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import dictionary from "@/messages";
-import { gradeDictation, lookupWord } from "@/lib/studio-api";
+import { gradeDictation, lookupWord, saveReviewCard } from "@/lib/studio-api";
 
 const fetchMock = vi.fn();
 
@@ -75,6 +75,11 @@ describe("reading and vocabulary service adapter", () => {
     await waitFor(async () => expect((await lookupWord("w1")).status).toBe("error"));
     fetchMock.mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({}) });
     expect((await lookupWord("w2")).status).toBe("missing");
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 401, json: async () => ({}) });
+    expect((await saveReviewCard("w1")).status).toBe("error");
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/v1/vocabulary/cards", expect.objectContaining({
+      method: "POST", credentials: "include",
+    }));
   });
 
   it("does not send a malformed audio lesson to the grading endpoint", async () => {
