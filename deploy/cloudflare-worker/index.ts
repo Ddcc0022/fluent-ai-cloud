@@ -1,6 +1,7 @@
-﻿interface Env {
+interface Env {
   DB: D1Database;
   JWT_SECRET: string;
+  GOOGLE_API_KEY?: string;
 }
 
 const enc = new TextEncoder();
@@ -378,6 +379,142 @@ function tutorDialogue(turn: number, level: string, topic: string, goal: string)
   const ask = ["In one sentence, what did you do yesterday?", "Why did that matter to you?", "Now tell it again, but mention a detail you left out."][turn % 3]!;
   return { reply: `${opener} ${ask} ${scaffold}`.slice(0, 500), scaffold, engine: "scripted:socratic-v1", available_llm: false };
 }
+// --- Phase 1 free tutor: Gemini + deterministic fallback. Secrets stay in headers. ---
+type ChatHistory = { role: "user" | "assistant"; content: string };
+type ChatInput = { message: string; history: ChatHistory[]; cefr: string; topic: string };
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
+const CHAT_SYSTEM = "Báº¡n lÃ  gia sÆ° tiáº¿ng Anh thÃ¢n thiá»‡n cho ngÆ°á»i há»c Viá»‡t Nam. Tráº£ lá»i ngáº¯n gá»n, Æ°u tiÃªn tiáº¿ng Anh Ä‘Æ¡n giáº£n phÃ¹ há»£p trÃ¬nh Ä‘á»™ CEFR. Khi ngÆ°á»i há»c viáº¿t sai tiáº¿ng Anh, chá»‰ ra lá»—i vÃ  giáº£i thÃ­ch ngáº¯n gá»n báº±ng tiáº¿ng Viá»‡t, rá»“i Ä‘Æ°a cÃ¢u sá»­a tá»± nhiÃªn. LuÃ´n káº¿t thÃºc báº±ng má»™t cÃ¢u há»i má»Ÿ Ä‘á»ƒ giá»¯ há»™i thoáº¡i. KhÃ´ng bá»‹a nguá»“n hay Ä‘iá»ƒm sá»‘, khÃ´ng xuáº¥t HTML hay mÃ£ nguy hiá»ƒm. LuÃ´n tráº£ lá»i báº±ng vÄƒn báº£n thuáº§n.";
+
+function chatInput(body: Record<string, unknown> | null): ChatInput | null {
+  if (!body || Object.keys(body).some((key) => !["message", "history", "cefr", "topic"].includes(key))) return null;
+  if (typeof body.message !== "string" || !body.message.trim() || body.message.trim().length > 4000) return null;
+  if (body.cefr !== undefined && (typeof body.cefr !== "string" || !["A1", "A2", "B1", "B2", "C1", "C2"].includes(body.cefr))) return null;
+  if (body.topic !== undefined && (typeof body.topic !== "string" || body.topic.trim().length > 120)) return null;
+  const rawHistory = body.history ?? [];
+  if (!Array.isArray(rawHistory) || rawHistory.length > 50) return null;
+  const history: ChatHistory[] = [];
+  for (const item of rawHistory) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const entry = item as Record<string, unknown>;
+    if (Object.keys(entry).some((key) => !["role", "content"].includes(key))) return null;
+    if ((entry.role !== "user" && entry.role !== "assistant") || typeof entry.content !== "string"
+        || !entry.content.trim() || entry.content.trim().length > 4000) return null;
+    history.push({ role: entry.role, content: entry.content.trim() });
+  }
+  return { message: body.message.trim(), history, cefr: typeof body.cefr === "string" ? body.cefr : "B1", topic: typeof body.topic === "string" ? body.topic.trim() : "" };
+}
+
+function geminiAnswer(payload: unknown): string {
+  if (!payload || typeof payload !== "object") return "";
+  const candidates = (payload as { candidates?: unknown }).candidates;
+  if (!Array.isArray(candidates)) return "";
+  const text = candidates.map((candidate) => {
+    if (!candidate || typeof candidate !== "object") return "";
+    const content = (candidate as { content?: unknown }).content;
+    const parts = content && typeof content === "object" ? (content as { parts?: unknown }).parts : null;
+    return Array.isArray(parts) ? parts.map((part) => {
+      if (!part || typeof part !== "object") return "";
+      const chunk = (part as { text?: unknown }).text;
+      return typeof chunk === "string" ? chunk : "";
+    }).join("") : "";
+  }).join("").trim();
+  return text.slice(0, 8000);
+}
+
+function chatContext(cefr: string, topic: string): string {
+  return `${CHAT_SYSTEM} TrÃ¬nh Ä‘á»™ CEFR hiá»‡n táº¡i: ${cefr}. Chá»§ Ä‘á» buá»•i há»c: ${topic || "tiáº¿ng Anh háº±ng ngÃ y"}.`;
+}
+
+async function geminiChat(env: Env, input: ChatInput, history: ChatHistory[]): Promise<string> {
+  const key = (env.GOOGLE_API_KEY ?? "").trim();
+  if (!key) return "";
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    const response = await fetch(GEMINI_URL, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: chatContext(input.cefr, input.topic) }] },
+        contents: [
+          ...history.slice(-12).map((item) => ({ role: item.role === "user" ? "user" : "model", parts: [{ text: item.content }] })),
+          { role: "user", parts: [{ text: input.message }] },
+        ],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 320, candidateCount: 1, thinkingConfig: { thinkingBudget: 0 } },
+      }),
+    }).finally(() => clearTimeout(timer));
+    if (!response.ok) return "";
+    return geminiAnswer(await response.json());
+  } catch {
+    // Network errors, aborts and provider outages all use the scripted tutor.
+    return "";
+  }
+}
+
+async function ensureTutorTable(db: D1Database): Promise<boolean> {
+  try {
+    await db.batch([
+      db.prepare("CREATE TABLE IF NOT EXISTS tutor_messages (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK (role IN ('user', 'assistant')), content TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)"),
+      db.prepare("CREATE INDEX IF NOT EXISTS ix_tutor_messages_owner_recent ON tutor_messages(user_id, created_at DESC)"),
+    ]);
+
+    return true;
+  } catch {
+    // An unmigrated database still must not break the tutor fallback.
+    return false;
+  }
+}
+
+async function chatHistory(db: D1Database, userId: string, now: number, supplied: ChatHistory[]): Promise<ChatHistory[]> {
+  try {
+    await db.prepare("DELETE FROM tutor_messages WHERE user_id = ? AND expires_at <= ?").bind(userId, now).run();
+    const rows = await db.prepare("SELECT role, content FROM tutor_messages WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC, rowid DESC LIMIT 12").bind(userId, now).all<ChatHistory>();
+    const stored = (rows.results ?? []).reverse();
+    return stored.length ? stored.slice(-12) : supplied.slice(-12);
+  } catch {
+    return supplied.slice(-12);
+  }
+}
+
+async function saveChatTurn(db: D1Database, userId: string, message: string, reply: string, now: number): Promise<void> {
+  try {
+    const expires = now + 24 * 60 * 60;
+    await db.batch([
+      db.prepare("INSERT INTO tutor_messages (id, user_id, role, content, created_at, expires_at) VALUES (?, ?, 'user', ?, ?, ?)").bind(crypto.randomUUID(), userId, message, now, expires),
+      db.prepare("INSERT INTO tutor_messages (id, user_id, role, content, created_at, expires_at) VALUES (?, ?, 'assistant', ?, ?, ?)").bind(crypto.randomUUID(), userId, reply, now + 1, expires),
+      db.prepare("DELETE FROM tutor_messages WHERE user_id = ? AND id NOT IN (SELECT id FROM tutor_messages WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 50)").bind(userId, userId),
+    ]);
+  } catch {
+    // History is bounded convenience data; a storage failure must not drop the reply.
+  }
+}
+
+function chatChunks(text: string, size = 160): string[] {
+  const chunks: string[] = [];
+  let rest = text.trim();
+  while (rest.length > 0) {
+    if (rest.length <= size) { chunks.push(rest); break; }
+    let cut = rest.lastIndexOf(" ", size);
+    if (cut <= 0) cut = size;
+    chunks.push(rest.slice(0, cut));
+    rest = rest.slice(cut).trimStart();
+  }
+  return chunks.length ? chunks : [""];
+}
+
+function chatSse(text: string, engine: string, availableLlm: boolean): Response {
+  const frames = chatChunks(text).map((delta) => `data: ${JSON.stringify({ delta })}\r\n`).join("\r\n");
+  const body = `${frames}\r\ndata: ${JSON.stringify({ done: true, engine, available_llm: availableLlm })}\r\n\r\n`;
+  return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-store", "X-Accel-Buffering": "no" } });
+}
+
+function scriptedChat(input: ChatInput, _history: ChatHistory[], turn: number): string {
+  // Deterministic Socratic continuation; the learner's own message is never echoed
+  // into the assistant turn as a fake correction or a fabricated model answer.
+  return tutorDialogue(turn, input.cefr, input.topic, "").reply;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("Origin");
@@ -782,6 +919,51 @@ export default {
         const limit = typeof body?.limit === "number" && Number.isInteger(body.limit) ? Math.min(10, Math.max(1, body.limit)) : 5;
         if (query.trim().length < 2 || query.length > 300) return json({ error: { code: "invalid_query", message: "Query must be 2-300 characters" } }, { status: 422 });
         return finish(json(await tutorSearch(env.DB, query, limit)));
+      }
+      // Chat owns its own routes; keep the speech/translation endpoints untouched.
+      if (request.method === "POST" && path === "/api/v1/chat/stream") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const input = chatInput(await readJson(request));
+        if (!input) return json({ error: { code: "invalid_chat", message: "Invalid chat request" } }, { status: 422 });
+        const now = Math.floor(Date.now() / 1000);
+        await ensureTutorTable(env.DB);
+        const history = await chatHistory(env.DB, userId, now, input.history);
+        const generated = await geminiChat(env, input, history);
+        const engine = generated ? "llm:gemini-free" : "scripted:socratic-v1";
+        const reply = generated || scriptedChat(input, history, history.filter((item) => item.role === "user").length);
+        await saveChatTurn(env.DB, userId, input.message, reply, now);
+        return finish(chatSse(reply, engine, Boolean(generated)));
+      }
+      if (request.method === "POST" && path === "/api/v1/tutor/dialogue/turn") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const body = await readJson(request);
+        const turn = typeof body?.turn === "number" && Number.isInteger(body.turn) && body.turn >= 0 && body.turn <= 999 ? body.turn : 0;
+        const cefr = typeof body?.cefr === "string" && ["A1", "A2", "B1", "B2", "C1", "C2"].includes(body.cefr) ? body.cefr : "B1";
+        const topic = typeof body?.topic === "string" ? body.topic.slice(0, 120) : "";
+        const goal = typeof body?.goal === "string" ? body.goal.slice(0, 200) : "";
+        const scripted = tutorDialogue(turn, cefr, topic, goal);
+        const generated = await geminiChat(env, {
+          message: (goal || topic || `English conversation turn ${turn}`).slice(0, 4000),
+          history: [], cefr, topic,
+        }, []);
+        return finish(json(generated
+          ? { reply: generated.slice(0, 500), scaffold: scripted.scaffold, engine: "llm:gemini-free", available_llm: true }
+          : scripted));
+      }
+      if (request.method === "GET" && path === "/api/v1/vocabulary/cards") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const dueParam = url.searchParams.get("due");
+        const dueOnly = dueParam === null ? true : dueParam === "true" ? true : dueParam === "false" ? false : null;
+        if (dueOnly === null) return json({ error: { code: "invalid_due_filter", message: "Invalid due filter" } }, { status: 422 });
+        const limitParam = url.searchParams.get("limit");
+        const limit = limitParam === null ? 100 : /^\d{1,4}$/.test(limitParam) ? Number(limitParam) : NaN;
+        if (!Number.isInteger(limit) || limit < 1 || limit > 1000) return json({ error: { code: "invalid_limit", message: "Invalid card limit" } }, { status: 422 });
+        const dueClause = dueOnly ? "AND c.next_review_at <= ?" : "";
+        const statement = env.DB.prepare(`SELECT c.id, c.next_review_at, c.repetitions, v.id AS entry_id, v.lemma, v.ipa, v.definition, v.audio_url FROM user_srs_cards c JOIN vocab_entries v ON v.id = c.vocab_entry_id WHERE c.user_id = ? AND v.commercial_safe = 1 AND v.license_tier = 'commercial_safe' ${dueClause} ORDER BY c.next_review_at, c.id LIMIT ?`);
+        const result = dueOnly
+          ? await statement.bind(userId, Math.floor(Date.now() / 1000), limit).all<SrsCardRow>()
+          : await statement.bind(userId, limit).all<SrsCardRow>();
+        return finish(json({ cards: (result.results ?? []).map(srsCard) }));
       }
       if (request.method === "POST" && path === "/api/v1/tutor/dialogue/turn") {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
