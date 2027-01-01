@@ -48,3 +48,16 @@
 ## Deployment note (unchanged)
 - GitHub Pages auto-deploys on push → `/vi/learn/tutor/` and `/vi/learn/shadowing/` return 200.
 - Render FastAPI (`autoDeploy: false`) and the manual `wrangler deploy` Worker still need a manual trigger; no credentials for either are present in this environment.
+## Round 2 (same day) — verified data ledger
+- **Finding**: HF datasets-server `/size` returns *full-dataset* `num_rows` (fineweb-edu 3,496,736,741; fineweb 52,453,695,892; cosmopedia 31,064,744; c4 117,216,380; …). The docx estimates (357.7M / 360.9M) are conservative: real metadata-verified totals are ~56.2 billion rows.
+- Extended `pipelines/data-harvester/evidence/pipeline.py` from 10 → 23 datasets (audio: yodas3, peoples_speech, librispeech_asr; auxiliary: fineweb, c4, finemath, alpaca, ultrafeedback, stack_exchange_prefs, slimorca, openhermes, coedit, mathdial). Metadata-only specs skip row sampling.
+- Refreshed `artifacts/data-evidence/latest.json` live: **23 datasets, 56,243,698,239 upstream rows**, `cloud_rows_stored = 0`, status `partial` (1 pre-existing OpenOrca `/rows` 422, handled by fallback).
+- New public API `GET /api/v1/data/ledger` (`fluent_api/data_ledger.py`, `data_ledger_routes.py`) + tests (5).
+- New UI `/vi|en/learn/data` (Zod-validated client, nav link, CSS) + tests (2) — shows confirmed total, per-dataset rows/license/revision, and the honesty note that rows are upstream metadata, not stored in our DB.
+- Tests after round 2: web 47 (15 files), api 36, harvester 28; ruff clean; `next build` exports `/vi/learn/data` and `/en/learn/data`.
+- Pushed: ac86083 (ledger API+UI), bb920c5 (23-dataset evidence + workflow assertion).
+
+### What this still does NOT claim
+- The 56.2B is **upstream metadata verified live**, not 56.2B rows stored in Fluent AI databases (free-tier D1/Neon cannot hold that; `cloud_rows_stored` stays 0).
+- Audio *hours* (2,185,056 / 2,083,356) are docx claims; the ledger records audio dataset row counts only, not hours.
+- Common Crawl (>300B pages) remains catalog-level (index count), not stored.
