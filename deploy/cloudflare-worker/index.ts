@@ -297,9 +297,22 @@ export default {
       }
       if (request.method === "GET" && path.startsWith("/api/v1/reading/") && path.endsWith("/questions")) {
         const lessonId = decodeURIComponent(path.slice("/api/v1/reading/".length, -"/questions".length));
-        const exists = await env.DB.prepare("SELECT id FROM lessons WHERE id = ? AND skill = 'reading' AND commercial_safe = 1").bind(lessonId).first<{ id: string }>();
+        const exists = await env.DB.prepare("SELECT id FROM lessons WHERE id = ? AND skill = 'reading' AND commercial_safe = 1 AND license_tier = 'commercial_safe'").bind(lessonId).first<{ id: string }>();
         if (!exists) return json({ error: { code: "not_found", message: "Reading text not found" } }, { status: 404 });
-        return finish(json([]));
+        const rows = await env.DB.prepare("SELECT id, prompt, choices_json, answer FROM reading_questions WHERE lesson_id = ? AND commercial_safe = 1 AND license_tier = 'commercial_safe' AND ordinal BETWEEN 1 AND 20 ORDER BY ordinal, id LIMIT 20").bind(lessonId).all<{ id: string; prompt: string; choices_json: string; answer: number }>();
+        const questions = (rows.results ?? []).flatMap((row) => {
+          try {
+            const choices: unknown = JSON.parse(row.choices_json);
+            if (!Array.isArray(choices) || choices.length < 2 || choices.length > 8 || !Number.isInteger(row.answer) || row.answer < 0 || row.answer >= choices.length || !row.id || row.id.length > 120 || !row.prompt || row.prompt.length > 400) return [];
+            const valid = choices.every((item: unknown) => {
+              if (!item || typeof item !== "object") return false;
+              const choice = item as { id?: unknown; text?: unknown; evidence_span_ids?: unknown };
+              return typeof choice.id === "string" && choice.id.length > 0 && choice.id.length <= 120 && typeof choice.text === "string" && choice.text.length > 0 && choice.text.length <= 400 && Array.isArray(choice.evidence_span_ids) && choice.evidence_span_ids.length <= 8 && choice.evidence_span_ids.every((span: unknown) => typeof span === "string" && span.length <= 120);
+            });
+            return valid ? [{ id: row.id, prompt: row.prompt, choices, answer: row.answer }] : [];
+          } catch { return []; }
+        });
+        return finish(json(questions));
       }
       if (request.method === "GET" && path === "/api/v1/vocabulary/cards") {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });

@@ -13,13 +13,50 @@ from fluent_api.auth import require_same_origin
 from fluent_api.config import get_settings
 from fluent_api.dictation import grade_dictation
 from fluent_api.enums import CEFRLevel
-from fluent_api.models import Lesson, LessonSegment, User, UserSrsCard, VocabEntry
+from fluent_api.models import Lesson, LessonSegment, ReadingQuestion, User, UserSrsCard, VocabEntry
 from fluent_api.schemas import (
     DictationGradeIn,
     DictationGradeOut,
     VocabularyCardCreateIn,
     VocabularyReviewIn,
 )
+
+
+def _question_is_valid(row: ReadingQuestion) -> bool:
+    """Never expose a question outside the browser's bounded response contract."""
+    try:
+        choices = row.choices
+        if not isinstance(choices, list) or not 2 <= len(choices) <= 8:
+            return False
+        if not isinstance(row.answer, int) or not 0 <= row.answer < len(choices):
+            return False
+        if not 1 <= row.ordinal <= 20 or not 1 <= len(row.prompt) <= 400:
+            return False
+        for choice in choices:
+            if not isinstance(choice, dict):
+                return False
+            if not isinstance(choice.get("id"), str) or not 1 <= len(choice["id"]) <= 120:
+                return False
+            if not isinstance(choice.get("text"), str) or not 1 <= len(choice["text"]) <= 400:
+                return False
+            evidence = choice.get("evidence_span_ids")
+            if not isinstance(evidence, list) or len(evidence) > 8 or not all(
+                isinstance(span, str) and len(span) <= 120 for span in evidence
+            ):
+                return False
+        return True
+    except (AttributeError, TypeError):
+        return False
+
+
+def _question_out(row: ReadingQuestion) -> dict[str, object]:
+    return {
+        "id": row.id, "prompt": row.prompt, "answer": row.answer,
+        "choices": [
+            {"id": item["id"], "text": item["text"], "evidence_span_ids": item["evidence_span_ids"]}
+            for item in row.choices
+        ],
+    }
 
 
 def _card_out(card: UserSrsCard, entry: VocabEntry) -> dict[str, object]:
@@ -137,10 +174,11 @@ def register_studio_routes(app, *, session_dep, account_dep, capacity_dep) -> No
 
     @router.get("/reading/{lesson_id}/questions")
     async def reading_questions(lesson_id: str, session: AsyncSession = session_marker) -> list[dict[str, object]]:
-        # Bounded contract endpoint; no questions are fabricated from a lesson title.
-        # The frontend treats an empty list as "no questions ingested" (never success).
-        await safe_lesson(session, lesson_id, "reading")
-        return []
+        lesson = await safe_lesson(session, lesson_id, "reading")
+        rows = (await session.scalars(select(ReadingQuestion).where(
+            ReadingQuestion.lesson_id == lesson.id, *ReadingQuestion.public_catalog_clause(),
+        ).order_by(ReadingQuestion.ordinal, ReadingQuestion.id).limit(20))).all()
+        return [_question_out(row) for row in rows if _question_is_valid(row)]
 
     @router.get("/reading/{lesson_id}")
     async def reading_text(lesson_id: str, session: AsyncSession = session_marker) -> dict[str, object]:

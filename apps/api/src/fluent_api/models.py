@@ -107,13 +107,28 @@ class Lesson(Base, LicensedMixin):
 class LessonSegment(Base):
     __tablename__ = "lesson_segments"
     id: Mapped[str] = mapped_column(UuidType(), primary_key=True, default=lambda: str(uuid4()))
-    lesson_id: Mapped[str] = mapped_column(UuidType(), ForeignKey("lessons.id"), nullable=False)
+    lesson_id: Mapped[str] = mapped_column(UuidType(), ForeignKey("lessons.id", ondelete="CASCADE"), nullable=False)
     start_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     end_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     transcript: Mapped[str] = mapped_column(Text, nullable=False)
     ipa: Mapped[str | None] = mapped_column(Text)
     reference_pitch_f0: Mapped[float | None] = mapped_column(Float)
     __table_args__ = (CheckConstraint("end_ms > start_ms", name="ck_segment_time_order"),)
+
+
+class ReadingQuestion(Base, LicensedMixin):
+    __tablename__ = "reading_questions"
+    id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    lesson_id: Mapped[str] = mapped_column(UuidType(), ForeignKey("lessons.id", ondelete="CASCADE"), nullable=False)
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    choices: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    answer: Mapped[int] = mapped_column(Integer, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("lesson_id", "ordinal", name="uq_question_lesson_ordinal"),
+        CheckConstraint("answer >= 0", name="ck_question_answer"),
+        Index("ix_question_lesson_public", "lesson_id", "ordinal", "commercial_safe"),
+    )
 
 
 class VocabEntry(Base, LicensedMixin):

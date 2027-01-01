@@ -11,10 +11,12 @@ from fluent_api.main import build_app
 from fluent_api.models import (
     Lesson,
     LessonSegment,
+    ReadingQuestion,
     User,
     UserSrsCard,
     VocabEntry,
 )
+from fluent_api.reading_questions import ORIGINAL_QUESTIONS, QUESTIONS
 
 
 async def authed_studio():
@@ -141,6 +143,112 @@ async def test_catalog_routes_are_commercial_safe_and_studio_grade_requires_auth
         assert (await client.get("/api/v1/vocabulary/peace", params={"cefr": "Z9"},
                                  headers=auth)).status_code == 422
         assert (await client.get(f"/api/v1/vocabulary/{private_id}", headers=auth)).status_code == 404
+    finally:
+        await client.aclose()
+        await engine.dispose()
+
+
+async def test_reading_questions_are_original_public_and_rooted_in_their_lesson():
+    engine, factory, client, _token = await authed_studio()
+    try:
+        async with factory() as session:
+            reading = Lesson(
+                skill=Skill.READING, cefr_level=CEFRLevel.A2, stream_url="https://example.invalid/demo",
+                source_name="Fluent AI original demo content", source_url="https://github.com/Ddcc0022/fluent-ai-cloud",
+                license="CC0-1.0", usage_policy="original authored content", commercial_safe=True,
+                title="A Quiet Morning (Original Demo)", id="e523e362-6ad5-4789-9980-afaab0e29637",
+            )
+            empty_reading = Lesson(
+                skill=Skill.READING, cefr_level=CEFRLevel.B1, stream_url="https://example.invalid/empty",
+                **catalog_kwargs("A reading without an authored quiz"),
+            )
+            private = Lesson(
+                skill=Skill.READING, cefr_level=CEFRLevel.A2, stream_url="https://example.invalid/private",
+                source_name="private", source_url="https://example.invalid/private", license="CC-BY-4.0",
+                usage_policy="not part of the public catalog", license_tier=LicenseTier.VERIFY_COMMERCIAL,
+                commercial_safe=False, title="Private reading",
+            )
+            session.add_all([reading, empty_reading, private])
+            await session.flush()
+            for ordinal, (identifier, prompt, choices, answer) in enumerate(QUESTIONS, 1):
+                session.add(ReadingQuestion(
+                    id=identifier, lesson_id=reading.id, ordinal=ordinal, prompt=prompt,
+                    choices=[{"id": f"choice-{index}", "text": text,
+                              "evidence_span_ids": ["s0-p0-w4"] if index == 0 else []}
+                             for index, text in enumerate(choices)], answer=answer,
+                    source_name="Fluent AI original comprehension questions",
+                    source_url="https://github.com/Ddcc0022/fluent-ai-cloud", license="CC0-1.0",
+                    usage_policy="Original authored; commercial use allowed; no external source text",
+                    commercial_safe=True,
+                ))
+            session.add_all([
+                ReadingQuestion(
+                    id="not-public-question", lesson_id=reading.id, ordinal=9,
+                    prompt="This exists but must not leak", choices=[{"id": "a", "text": "x", "evidence_span_ids": []}],
+                    answer=0, source_name="test", source_url="https://example.invalid", license="private",
+                    license_tier=LicenseTier.VERIFY_COMMERCIAL, commercial_safe=False,
+                    usage_policy="private",
+                ),
+                ReadingQuestion(
+                    id="invalid-public-question", lesson_id=reading.id, ordinal=10,
+                    prompt="Bad answer", choices=[{"id": "a", "text": "x", "evidence_span_ids": []}],
+                    answer=8, source_name="test", source_url="https://example.invalid", license="CC0-1.0",
+                    commercial_safe=True, usage_policy="bounded response",
+                ),
+            ])
+            await session.commit()
+            target_id = reading.id
+            empty_id = empty_reading.id
+            private_id = private.id
+        questions = await client.get(f"/api/v1/reading/{target_id}/questions")
+        assert questions.status_code == 200
+        body = questions.json()
+        assert [item["id"] for item in body] == [row[0] for row in QUESTIONS]
+        assert all(len(item["choices"]) == 3 and item["answer"] in range(3) for item in body)
+        assert all("source_name" not in item and "license" not in item for item in body)
+        # An independent public reading may legitimately have no questions yet.
+        assert (await client.get(f"/api/v1/reading/{empty_id}/questions")).json() == []
+        assert (await client.get(f"/api/v1/reading/{private_id}/questions")).status_code == 404
+        assert (await client.get("/api/v1/reading/unknown/questions")).status_code == 404
+    finally:
+        await client.aclose()
+        await engine.dispose()
+
+
+async def test_authored_original_questions_join_only_their_reading_lesson():
+    engine, factory, client, _token = await authed_studio()
+    try:
+        async with factory() as session:
+            lessons = [
+                Lesson(
+                    id=lesson_id, skill=Skill.READING, cefr_level=CEFRLevel.A1,
+                    stream_url="https://example.invalid/original",
+                    **catalog_kwargs(f"Original reading {index}", source_name="Fluent AI Original Reading Series",
+                                     license="CC0-1.0", usage_policy="original authored"),
+                )
+                for index, (lesson_id, *_question) in enumerate(ORIGINAL_QUESTIONS)
+            ]
+            session.add_all(lessons)
+            await session.flush()
+            session.add_all([
+                ReadingQuestion(
+                    id=identifier, lesson_id=lesson_id, ordinal=1, prompt=prompt,
+                    choices=[{"id": f"choice-{index}", "text": text, "evidence_span_ids": []}
+                             for index, text in enumerate(choices)], answer=answer,
+                    source_name="Fluent AI original comprehension questions", source_url="https://github.com/Ddcc0022/fluent-ai-cloud",
+                    license="CC0-1.0", usage_policy="original authored", commercial_safe=True,
+                )
+                for lesson_id, identifier, prompt, choices, answer in ORIGINAL_QUESTIONS
+            ])
+            await session.commit()
+        for lesson_id, identifier, prompt, choices, answer in ORIGINAL_QUESTIONS:
+            response = await client.get(f"/api/v1/reading/{lesson_id}/questions")
+            assert response.status_code == 200
+            rows = response.json()
+            assert len(rows) == 1
+            assert rows[0]["id"] == identifier and rows[0]["prompt"] == prompt
+            assert [item["text"] for item in rows[0]["choices"]] == list(choices)
+            assert rows[0]["answer"] == answer
     finally:
         await client.aclose()
         await engine.dispose()
