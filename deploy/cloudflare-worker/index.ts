@@ -495,7 +495,7 @@ async function fastApiGeminiChat(request: Request, input: ChatInput, history: Ch
       signal: controller.signal,
       body: JSON.stringify({ message: input.message, cefr: input.cefr, topic: input.topic, history: history.slice(-12) }),
     }).finally(() => clearTimeout(timer));
-    if (!response.ok) return "";
+    if (!response.ok) { console.log("PROXY_HTTP", response.status, (await response.text()).slice(0,200)); return ""; }
     const data = await response.json() as {reply?: unknown};
     return typeof data.reply === "string" ? data.reply.slice(0, 8000) : "";
   } catch { return ""; }
