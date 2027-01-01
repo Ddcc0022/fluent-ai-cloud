@@ -19,6 +19,7 @@ vi.mock("@/lib/api", async () => {
   return {
     ...actual,
     hasConfiguredApi: () => configured.value,
+    apiPath: (path: string) => `https://api.example.com${path}`,
     authorizedFetch: (...args: unknown[]) => fetchMock(...args),
   };
 });
@@ -41,7 +42,7 @@ describe("public reading library", () => {
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/v1/reading?commercial_safe=true",
+      "https://api.example.com/api/v1/reading?commercial_safe=true",
       expect.objectContaining({ credentials: "omit" }),
     );
   });
