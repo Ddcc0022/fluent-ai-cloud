@@ -1,0 +1,69 @@
+name: Cloud-only dataset evidence report
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Optional weekly metadata refresh (UTC). GitHub scheduled jobs may be delayed.
+    - cron: "17 3 * * 0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-evidence
+  cancel-in-progress: true
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: pipelines/data-harvester
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.6"
+          enable-cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install bounded evidence dependencies
+        run: uv sync --frozen --extra dev
+      - name: Query public metadata (no dataset downloads)
+        run: uv run python -m evidence.pipeline --output ../../artifacts/data-evidence/latest.json
+      - name: Validate generated evidence
+        shell: python
+        run: |
+          import json
+          from pathlib import Path
+          p = Path('artifacts/data-evidence/latest.json')
+          data = json.loads(p.read_text(encoding='utf-8'))
+          assert data['cloud_only'] is True
+          assert data['local_dataset_download'] is False
+          assert data['databases_written'] == []
+          assert data['dataset_count'] == 10, data['dataset_count']
+          assert len(data['datasets']) == 10
+          print('dataset_count=', data['dataset_count'], 'status=', data['status'])
+      - name: Upload evidence artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-evidence-${{ github.run_id }}
+          path: artifacts/data-evidence/latest.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Commit evidence on main
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add artifacts/data-evidence/latest.json
+          if git diff --cached --quiet; then
+            echo 'evidence unchanged; skipping commit'
+          else
+            git commit -m 'Update live dataset metadata evidence report'
+            git push origin HEAD:main
+          fi
