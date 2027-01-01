@@ -63,7 +63,7 @@ def _payload(
             "temperature": 0.7,
             "maxOutputTokens": 320,
             "candidateCount": 1,
-            "thinkingConfig": {"thinkingBudget": 0},
+            
         },
     }
 

@@ -497,7 +497,7 @@ async function geminiChat(env: Env, input: ChatInput, history: ChatHistory[]): P
           ...history.slice(-12).map((item) => ({ role: item.role === "user" ? "user" : "model", parts: [{ text: item.content }] })),
           { role: "user", parts: [{ text: input.message }] },
         ],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 320, candidateCount: 1, thinkingConfig: { thinkingBudget: 0 } },
+        generationConfig: { temperature: 0.7, maxOutputTokens: 320, candidateCount: 1 },
       }),
     }).finally(() => clearTimeout(timer));
     if (!response.ok) return "";
