@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import dictionary from "@/messages";
 import { gradeDictation, lookupWord, saveReviewCard } from "@/lib/studio-api";
@@ -71,9 +71,8 @@ describe("reading and vocabulary service adapter", () => {
   afterEach(() => { cleanup(); fetchMock.mockReset(); });
 
   it("rejects a mismatched vocabulary record and labels an unavailable lookup", async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
     fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: "w1", term: "curious", meaning: "Tò mò", phonetic: "", examples: [], synonyms: [] }) });
-    await waitFor(async () => expect((await lookupWord("w1")).status).toBe("error"));
+    expect((await lookupWord("w1")).status).toBe("error");
     fetchMock.mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({}) });
     expect((await lookupWord("w2")).status).toBe("missing");
     fetchMock.mockResolvedValueOnce({ ok: true, status: 401, json: async () => ({}) });
