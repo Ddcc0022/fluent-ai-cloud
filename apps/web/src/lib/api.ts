@@ -10,7 +10,7 @@ const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "")
 let accessToken: string | null = null;
 let pendingRefresh: Promise<string | null> | null = null;
 
-function apiPath(path: string): string {
+export function apiPath(path: string): string {
   return `${API_BASE}${path}`;
 }
 

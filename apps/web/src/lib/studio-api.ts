@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { authorizedFetch, hasConfiguredApi } from "./api";
+import { apiPath, authorizedFetch, hasConfiguredApi } from "./api";
 import {
   dictationGradeSchema, lessonListSchema, listeningLessonSchema, readingListSchema,
   readingQuestionSchema, readingTextSchema, studyNoteSchema, videoStudySchema,
@@ -45,16 +45,19 @@ export function useStudioResource<T>(path: string, schema: ZodType<T>, dependenc
   return { result, reload };
 }
 
-export const useLessonList = (http?: StudioHttp) => useStudioResource<LessonList>("/api/v1/lessons?skill=listening&commercial_safe=true", lessonListSchema, [], http);
-export const useListeningLesson = (id: string, http?: StudioHttp) => useStudioResource<ListeningLesson>(`/api/v1/lessons/${encodeURIComponent(id)}`, listeningLessonSchema, [id], http);
-export const useReadingList = (topic: string, level: string, http?: StudioHttp) => useStudioResource(`/api/v1/reading?topic=${encodeURIComponent(topic)}${level === "current" ? "" : `&cefr=${encodeURIComponent(level)}`}&commercial_safe=true`, readingListSchema, [level, topic], http);
-export const useReadingText = (id: string, http?: StudioHttp) => useStudioResource(`/api/v1/reading/${encodeURIComponent(id)}`, readingTextSchema, [id], http);
-export const useReadingQuestions = (id: string, http?: StudioHttp) => useStudioResource<ReadonlyArray<ReadingQuestion>>(`/api/v1/reading/${encodeURIComponent(id)}/questions`, readingQuestionSchema.array().max(20), [id], http);
+const publicCatalogFetch: StudioHttp = (path, init) => fetch(apiPath(path), {
+  ...init, credentials: "omit",
+});
+export const useLessonList = (http?: StudioHttp) => useStudioResource<LessonList>("/api/v1/lessons?skill=listening&commercial_safe=true", lessonListSchema, [], http ?? publicCatalogFetch);
+export const useListeningLesson = (id: string, http?: StudioHttp) => useStudioResource<ListeningLesson>(`/api/v1/lessons/${encodeURIComponent(id)}`, listeningLessonSchema, [id], http ?? publicCatalogFetch);
+export const useReadingList = (topic: string, level: string, http?: StudioHttp) => useStudioResource(`/api/v1/reading?${topic === "any" ? "" : `topic=${encodeURIComponent(topic)}&`}${level === "current" ? "" : `cefr=${encodeURIComponent(level)}&`}commercial_safe=true`, readingListSchema, [level, topic], http ?? publicCatalogFetch);
+export const useReadingText = (id: string, http?: StudioHttp) => useStudioResource(`/api/v1/reading/${encodeURIComponent(id)}`, readingTextSchema, [id], http ?? publicCatalogFetch);
+export const useReadingQuestions = (id: string, http?: StudioHttp) => useStudioResource<ReadonlyArray<ReadingQuestion>>(`/api/v1/reading/${encodeURIComponent(id)}/questions`, readingQuestionSchema.array().max(20), [id], http ?? publicCatalogFetch);
 export const useVocabularyDeck = (http?: StudioHttp) => useStudioResource("/api/v1/vocabulary/cards?due=true", vocabularyDeckSchema, [], http);
 export const useVideoStudy = (id: string, http?: StudioHttp) => useStudioResource<VideoStudy>(`/api/v1/video-studies/${encodeURIComponent(id)}`, videoStudySchema, [id], http);
 
 export async function lookupWord(wordId: string, http?: StudioHttp): Promise<ServiceResult<VocabularyEntry>> {
-  return readValidated(http ?? authorizedFetch, `/api/v1/vocabulary/${encodeURIComponent(wordId)}?cefr=current`, vocabularyEntrySchema);
+  return readValidated(http ?? publicCatalogFetch, `/api/v1/vocabulary/${encodeURIComponent(wordId)}?cefr=current`, vocabularyEntrySchema);
 }
 
 export async function gradeDictation(payload: { text: string; lesson_id: string; segment_id: string }, http?: StudioHttp): Promise<ServiceResult<DictationGrade>> {
