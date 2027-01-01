@@ -71,6 +71,7 @@ describe("reading and vocabulary service adapter", () => {
   afterEach(() => { cleanup(); fetchMock.mockReset(); });
 
   it("rejects a mismatched vocabulary record and labels an unavailable lookup", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
     fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: "w1", term: "curious", meaning: "Tò mò", phonetic: "", examples: [], synonyms: [] }) });
     await waitFor(async () => expect((await lookupWord("w1")).status).toBe("error"));
     fetchMock.mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({}) });
@@ -87,3 +88,4 @@ describe("reading and vocabulary service adapter", () => {
     expect((await gradeDictation({ text: "test", lesson_id: "l1", segment_id: "s1" })).status).toBe("error");
   });
 });
+
