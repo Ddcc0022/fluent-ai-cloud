@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import dictionary from "@/messages";
-import { gradeDictation, lookupWord } from "@/lib/studio-api";
+import { gradeDictation, lookupWord, saveReviewCard } from "@/lib/studio-api";
 
 const fetchMock = vi.fn();
+vi.stubGlobal("fetch", fetchMock);
 
 vi.mock("next-intl", () => ({
   NextIntlClientProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -70,11 +71,17 @@ describe("listening studios with no connected learning service", () => {
 describe("reading and vocabulary service adapter", () => {
   afterEach(() => { cleanup(); fetchMock.mockReset(); });
 
-  it("rejects a mismatched vocabulary record and labels an unavailable lookup", async () => {
-    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: "w1", term: "curious", meaning: "Tò mò", phonetic: "", examples: [], synonyms: [] }) });
-    await waitFor(async () => expect((await lookupWord("w1")).status).toBe("error"));
+  it("loads a valid vocabulary lookup and labels an unavailable one", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: "w1", term: "curious", meaning: "Tò mò", phonetic: "", examples: ["curious"], synonyms: [], audio_url: null }) });
+    expect((await lookupWord("w1")).status).toBe("ready");
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/v1/vocabulary/w1?cefr=current", expect.objectContaining({ credentials: "omit" }));
     fetchMock.mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({}) });
     expect((await lookupWord("w2")).status).toBe("missing");
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 401, json: async () => ({}) });
+    expect((await saveReviewCard("w1")).status).toBe("error");
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/v1/vocabulary/cards", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ vocab_entry_id: "w1" }),
+    }));
   });
 
   it("does not send a malformed audio lesson to the grading endpoint", async () => {
@@ -82,3 +89,4 @@ describe("reading and vocabulary service adapter", () => {
     expect((await gradeDictation({ text: "test", lesson_id: "l1", segment_id: "s1" })).status).toBe("error");
   });
 });
+
