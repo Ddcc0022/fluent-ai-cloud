@@ -348,3 +348,28 @@ class TutorDialogueOut(BaseModel):
     engine: str
     available_llm: bool = False
 
+
+class ChatHistoryItemIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class ChatStreamIn(BaseModel):
+    """Chat turn input. The last 12 history items are used as LLM context."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[ChatHistoryItemIn] = Field(default_factory=list, max_length=50)
+    cefr: Literal["A1", "A2", "B1", "B2", "C1", "C2"] = "B1"
+    topic: str = Field(default="", max_length=120)
+
+
+class ChatFrameOut(BaseModel):
+    """One SSE data frame. Completion frames include engine + availability."""
+
+    delta: str | None = None
+    done: Literal[True] | None = None
+    engine: str | None = None
+    available_llm: bool | None = None
+

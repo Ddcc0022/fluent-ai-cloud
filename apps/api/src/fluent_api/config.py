@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     gateway_allowed_hosts: tuple[str, ...] = Field(default_factory=tuple)
     service_gateway_timeout_seconds: float = Field(default=12, gt=0, le=30)
     gateway_requests_per_minute: int = Field(default=20, ge=1, le=120)
+    # Server-side only. Never serialise settings, log a key, or return it in a response.
+    google_api_key: str = Field(default="", repr=False)
+    gemini_model: str = Field(default="gemini-3.5-flash-lite", max_length=80)
 
     @model_validator(mode="after")
     def protect_production_secret(self) -> "Settings":

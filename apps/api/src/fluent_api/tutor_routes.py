@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fluent_api.ai_tutor import (
@@ -19,6 +19,7 @@ from fluent_api.ai_tutor import (
     segment_span,
     words,
 )
+from fluent_api.chat_routes import LLM_ENGINE, gemini_answer
 from fluent_api.dictation import grade_dictation
 from fluent_api.enums import CEFRLevel
 from fluent_api.schemas import (
@@ -65,10 +66,11 @@ def text_stats(text: str) -> dict[str, object]:
     }
 
 
-def register_tutor_routes(app, *, session_dep, account_dep) -> None:
+def register_tutor_routes(app, *, session_dep, account_dep, settings=None, client_dep=None) -> None:
     router = APIRouter(prefix="/api/v1/tutor", tags=["ai-tutor"])
     session_marker = Depends(session_dep)
     account_marker = Depends(account_dep)
+    client_marker = Depends(lambda: None) if client_dep is None else Depends(client_dep)
 
     @router.post("/text/analyze", response_model=TutorTextOut)
     async def text_analyze(payload: TutorTextIn, session: AsyncSession = session_marker,
@@ -122,10 +124,27 @@ def register_tutor_routes(app, *, session_dep, account_dep) -> None:
                                      for hit in hits])
 
     @router.post("/dialogue/turn", response_model=TutorDialogueOut)
-    async def dialogue(payload: TutorDialogueIn, account=account_marker) -> TutorDialogueOut:
+    async def dialogue(payload: TutorDialogueIn, request: Request, account=account_marker,
+                       client=client_marker) -> TutorDialogueOut:
         del account
         reply, engine = dialogue_turn(payload.turn, payload.cefr, payload.topic, payload.goal)
         scaffold = reply.rsplit(" ", 1)[-1]
+        if settings is not None and client is not None:
+            origin = request.headers.get("origin")
+            if origin and origin.rstrip("/") != settings.web_origin.rstrip("/"):
+                raise HTTPException(status_code=403, detail="Origin is not allowed")
+            # Provider/network errors are already folded into None by gemini_answer.
+            generated = await gemini_answer(
+                client, key=settings.google_api_key, model=settings.gemini_model,
+                message=(
+                    payload.goal or payload.topic
+                    or f"Turn {payload.turn} of English conversation practice."
+                ),
+                history=(), cefr=payload.cefr, topic=payload.topic,
+            )
+            if generated:
+                return TutorDialogueOut(reply=generated[:500], scaffold=scaffold,
+                                        engine=LLM_ENGINE, available_llm=True)
         return TutorDialogueOut(reply=reply, scaffold=scaffold, engine=engine, available_llm=False)
 
     app.include_router(router)
