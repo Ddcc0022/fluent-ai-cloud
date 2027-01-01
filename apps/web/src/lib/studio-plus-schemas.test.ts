@@ -17,6 +17,11 @@ describe("Prompt 5–8 gateway response boundaries", () => {
 
   it("requires real four-criterion data only when deep grading is available", () => {
     expect(writingDeepSchema.safeParse({ available: false, code: "model_unavailable", message: "Not configured" }).success).toBe(true);
+    const unavailable = writingDeepSchema.safeParse({
+      available: false, service: "writing", code: "not_configured", message: "Writing service is unavailable", grade: null,
+    });
+    expect(unavailable.success).toBe(true);
+    if (unavailable.success) expect(unavailable.data.grade).toBeNull();
     expect(writingDeepSchema.safeParse({ available: true, grade: { scores: {}, sentence_revisions: [], sample_answer: "Draft" } }).success).toBe(false);
   });
 

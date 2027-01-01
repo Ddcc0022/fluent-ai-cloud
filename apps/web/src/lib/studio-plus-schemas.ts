@@ -55,7 +55,7 @@ export const writingDeepSchema = z.object({
       original: z.string().max(3_000), explanation_vi: z.string().max(2_000), upgraded: z.string().max(3_000),
     })).max(80),
     sample_answer: z.string().max(8_000),
-  }).optional(),
+  }).nullable().optional(),
 });
 export type WritingDeepGrade = z.infer<typeof writingDeepSchema>;
 
