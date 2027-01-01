@@ -196,4 +196,33 @@ def register_chat_routes(app, *, account_dep, limit_dep, settings, client_dep) -
             headers=sse_response_headers(),
         )
 
+    @router.post("/api/v1/chat/nonstream")
+    async def chat_nonstream(
+        payload: ChatStreamIn,
+        request: Request,
+        account=account_marker,
+        client: AsyncClient = client_marker,
+        _limit: None = limit_marker,
+    ) -> dict[str, object]:
+        """Same engine decision as /chat/stream but a single JSON reply.
+
+        Used by the Cloudflare Worker when Gemini rejects its colo location
+        (HK 400 user location not supported); Worker keeps its own D1 history.
+        """
+        del account, _limit
+        origin = request.headers.get("origin")
+        if origin and origin.rstrip("/") != settings.web_origin.rstrip("/"):
+            raise HTTPException(status_code=403, detail="Origin is not allowed")
+        history = tuple((item.role, item.content) for item in payload.history)
+        answer = await gemini_answer(
+            client, key=settings.google_api_key, model=settings.gemini_model,
+            message=payload.message, history=history, cefr=payload.cefr, topic=payload.topic,
+        )
+        if answer:
+            return {"reply": answer, "engine": LLM_ENGINE, "available_llm": True}
+        return {
+            "reply": scripted_reply(payload.message, history, payload.cefr, payload.topic),
+            "engine": SCRIPTED_ENGINE, "available_llm": False,
+        }
+
     app.include_router(router)
