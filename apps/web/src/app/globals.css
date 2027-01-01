@@ -715,3 +715,13 @@ kbd { padding: 2px 5px; border: 1px solid #d9e0d2; border-radius: 4px; color: #4
 .shadowing-segment-nav button:disabled { opacity: .45; cursor: default; }
 .shadowing-reference { font-size: 1.02rem; line-height: 1.6; color: #263b2d; margin: 0; }
 .shadowing-controls { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Data ledger */
+.data-summary .plus-metrics strong { font-size: 1.3rem; }
+.data-date { font-size: .9rem !important; }
+.data-dataset-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.data-dataset-list li { padding: 12px 14px; border: 1px solid #e6ecdf; border-radius: 11px; background: #fff; }
+.data-dataset-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.data-dataset-head strong { font-size: .78rem; color: #33453a; }
+.data-dataset-list p { margin: 4px 0 2px; font-size: .7rem; color: #5b6d5c; }
+.data-dataset-list small { font-size: .62rem; color: #8a9a88; }

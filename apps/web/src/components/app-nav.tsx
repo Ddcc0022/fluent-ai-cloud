@@ -18,6 +18,7 @@ export function AppNav({ locale }: { locale: string }) {
         <Link href="/learn/listening">{t("studioNav")}</Link>
         <Link href="/learn/writing">{t("p58Nav")}</Link>
         <Link href="/learn/tutor">{t("tutorTitle")}</Link>
+        <Link href="/learn/data">{t("dataTitle")}</Link>
         <Link href="/register">{t("signup")}</Link>
         <Link href="/login">{t("login")}</Link>
         <Link href="/placement">{t("placement")}</Link>
