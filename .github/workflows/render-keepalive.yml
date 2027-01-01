@@ -1,0 +1,44 @@
+name: Keep Render Free API warm
+
+# Render Free web services spin down after 15 minutes without inbound traffic.
+# GitHub Actions schedule cron is the only $0 way to send periodic traffic;
+# Render's own Cron Jobs/Workflows are billed (minimum $1/month per service).
+# Note: GitHub schedules can be delayed a few minutes under load, and Render
+# grants only 750 free instance hours per workspace per calendar month
+# (~31.25 days of continuous uptime), so a long month may still suspend the
+# service near the end regardless of this heartbeat.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-keepalive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping FastAPI health endpoint
+        env:
+          API_BASE: https://fluent-ai-fastapi-free.onrender.com
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            code=$(curl --silent --show-error --max-time 20 \
+              --output /dev/null --write-out '%{http_code}' \
+              "$API_BASE/readyz" || true)
+            echo "attempt $attempt /readyz -> $code"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Render API did not return 200 after 3 attempts"
+          exit 1
