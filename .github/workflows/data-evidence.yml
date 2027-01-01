@@ -48,14 +48,16 @@ jobs:
           print('dataset_count=', data['dataset_count'], 'status=', data['status'])
       - name: Upload evidence artifact
         uses: actions/upload-artifact@v4
+        working-directory: .
         with:
           name: data-evidence-${{ github.run_id }}
-          path: ../../artifacts/data-evidence/latest.json
+          path: artifacts/data-evidence/latest.json
           if-no-files-found: error
           retention-days: 30
       - name: Commit evidence on main
         if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
         shell: bash
+        working-directory: .
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
