@@ -15,7 +15,7 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
-  return { ...actual, hasConfiguredApi: () => false, authorizedFetch: (...args: unknown[]) => fetchMock(...args) };
+  return { ...actual, hasConfiguredApi: () => false, apiPath: (path: string) => path, authorizedFetch: (...args: unknown[]) => fetchMock(...args) };
 });
 vi.mock("@/components/learn/lesson-player", () => ({
   LessonPlayer: ({ onStatus }: { onStatus: (status: string) => void }) => <button type="button" onClick={() => onStatus("unavailable")}>Mock audio check</button>,
