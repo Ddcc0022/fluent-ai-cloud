@@ -99,6 +99,28 @@ async function issue(request: Request, env: Env, userId: string, family?: string
   return json({ access_token: await signAccess(userId, env.JWT_SECRET), token_type: "bearer", user: await publicUser(env.DB, userId) }, { headers: { "Set-Cookie": cookie } });
 }
 
+type SrsCardRow = {
+  id: string;
+  next_review_at: number;
+  repetitions: number;
+  entry_id: string;
+  lemma: string;
+  ipa: string | null;
+  definition: string;
+  audio_url: string | null;
+};
+
+function srsCard(row: SrsCardRow) {
+  const now = Math.floor(Date.now() / 1000);
+  const audio = row.audio_url && /^https?:\/\//.test(row.audio_url) ? row.audio_url : null;
+  return {
+    id: row.id,
+    entry: { id: row.entry_id, term: row.lemma, phonetic: row.ipa ?? "", meaning: row.definition, examples: [], synonyms: [], audio_url: audio },
+    due: row.next_review_at <= now,
+    reviews: Math.max(0, Math.min(1_000_000, Math.floor(row.repetitions))),
+  };
+}
+
 const QUESTIONS = [
   { id: "a1-greeting", level: "A1", prompt: "Which sentence is a greeting?", choices: ["Good morning.", "Yesterday was rainy.", "I finished the report."], answer: 0 },
   { id: "a2-routine", level: "A2", prompt: "She ___ to work by bus every day.", choices: ["go", "goes", "going"], answer: 1 },
@@ -279,7 +301,52 @@ export default {
         if (!exists) return json({ error: { code: "not_found", message: "Reading text not found" } }, { status: 404 });
         return finish(json([]));
       }
-      if (request.method === "GET" && path.startsWith("/api/v1/vocabulary/") && path !== "/api/v1/vocabulary/cards") {
+      if (request.method === "GET" && path === "/api/v1/vocabulary/cards") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const dueParam = url.searchParams.get("due");
+        const dueOnly = dueParam === null ? true : dueParam === "true" ? true : dueParam === "false" ? false : null;
+        if (dueOnly === null) return json({ error: { code: "invalid_due_filter", message: "Invalid due filter" } }, { status: 422 });
+        const limitParam = url.searchParams.get("limit");
+        const limit = limitParam === null ? 100 : /^\d{1,4}$/.test(limitParam) ? Number(limitParam) : NaN;
+        if (!Number.isInteger(limit) || limit < 1 || limit > 1000) return json({ error: { code: "invalid_limit", message: "Invalid card limit" } }, { status: 422 });
+        const dueClause = dueOnly ? "AND c.next_review_at <= ?" : "";
+        const statement = env.DB.prepare(`SELECT c.id, c.next_review_at, c.repetitions, v.id AS entry_id, v.lemma, v.ipa, v.definition, v.audio_url FROM user_srs_cards c JOIN vocab_entries v ON v.id = c.vocab_entry_id WHERE c.user_id = ? AND v.commercial_safe = 1 AND v.license_tier = 'commercial_safe' ${dueClause} ORDER BY c.next_review_at, c.id LIMIT ?`);
+        const result = dueOnly
+          ? await statement.bind(userId, Math.floor(Date.now() / 1000), limit).all<SrsCardRow>()
+          : await statement.bind(userId, limit).all<SrsCardRow>();
+        return finish(json({ cards: (result.results ?? []).map(srsCard) }));
+      }
+      if (request.method === "POST" && path === "/api/v1/vocabulary/cards") {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const body = await readJson(request);
+        const vocabEntryId = typeof body?.vocab_entry_id === "string" ? body.vocab_entry_id : "";
+        if (!vocabEntryId || vocabEntryId.length > 120) return json({ error: { code: "invalid_vocabulary", message: "Invalid vocabulary identifier" } }, { status: 422 });
+        const entry = await env.DB.prepare("SELECT id AS entry_id, lemma, ipa, definition, audio_url FROM vocab_entries WHERE id = ? AND commercial_safe = 1 AND license_tier = 'commercial_safe'").bind(vocabEntryId).first<Pick<SrsCardRow, "entry_id" | "lemma" | "ipa" | "definition" | "audio_url">>();
+        if (!entry) return json({ error: { code: "not_found", message: "Commercial-safe vocabulary entry not found" } }, { status: 404 });
+        const now = Math.floor(Date.now() / 1000);
+        await env.DB.prepare("INSERT OR IGNORE INTO user_srs_cards (id, user_id, vocab_entry_id, interval_days, ease_factor, next_review_at, repetitions) VALUES (?, ?, ?, 0, 2.5, ?, 0)").bind(crypto.randomUUID(), userId, entry.entry_id, now).run();
+        const row = await env.DB.prepare("SELECT id, next_review_at, repetitions FROM user_srs_cards WHERE user_id = ? AND vocab_entry_id = ?").bind(userId, entry.entry_id).first<{ id: string; next_review_at: number; repetitions: number }>();
+        if (!row) return json({ error: { code: "temporarily_unavailable", message: "Cloud API unavailable" } }, { status: 503 });
+        return finish(json(srsCard({ ...row, ...entry })));
+      }
+      if (request.method === "POST" && path.startsWith("/api/v1/vocabulary/cards/") && path.endsWith("/review")) {
+        if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
+        const cardId = decodeURIComponent(path.slice("/api/v1/vocabulary/cards/".length, -"/review".length));
+        if (!cardId || cardId.length > 120 || cardId.includes("/")) return json({ error: { code: "invalid_card", message: "Invalid vocabulary card" } }, { status: 422 });
+        const body = await readJson(request);
+        if (body?.grade !== 1 && body?.grade !== 2 && body?.grade !== 3) return json({ error: { code: "invalid_grade", message: "Grade must be 1, 2, or 3" } }, { status: 422 });
+        const current = await env.DB.prepare("SELECT id, interval_days, ease_factor, repetitions FROM user_srs_cards WHERE id = ? AND user_id = ?").bind(cardId, userId).first<{ id: string; interval_days: number; ease_factor: number; repetitions: number }>();
+        if (!current) return json({ error: { code: "not_found", message: "Owner vocabulary card not found" } }, { status: 404 });
+        const now = Math.floor(Date.now() / 1000);
+        const ease = body.grade === 1 ? Math.max(1.3, current.ease_factor - 0.20) : body.grade === 3 ? Math.max(1.3, current.ease_factor + 0.10) : current.ease_factor;
+        const intervalDays = body.grade === 1 ? 0 : Math.max(1, Math.round(Math.max(1, current.interval_days) * ease * (body.grade === 3 ? 1.5 : 1)));
+        const nextReviewAt = body.grade === 1 ? now + 600 : now + intervalDays * 86400;
+        await env.DB.prepare("UPDATE user_srs_cards SET interval_days = ?, ease_factor = ?, next_review_at = ?, repetitions = repetitions + 1 WHERE id = ? AND user_id = ?").bind(intervalDays, ease, nextReviewAt, cardId, userId).run();
+        const row = await env.DB.prepare("SELECT c.id, c.next_review_at, c.repetitions, c.vocab_entry_id AS entry_id, v.lemma, v.ipa, v.definition, v.audio_url FROM user_srs_cards c JOIN vocab_entries v ON v.id = c.vocab_entry_id WHERE c.id = ? AND c.user_id = ? AND v.commercial_safe = 1 AND v.license_tier = 'commercial_safe'").bind(cardId, userId).first<SrsCardRow>();
+        if (!row) return json({ error: { code: "not_found", message: "Owner vocabulary card not found" } }, { status: 404 });
+        return finish(json(srsCard(row)));
+      }
+      if (request.method === "GET" && path.startsWith("/api/v1/vocabulary/")) {
         const term = decodeURIComponent(path.slice("/api/v1/vocabulary/".length)).trim().toLowerCase();
         if (!term || term.length > 120) return json({ error: { code: "invalid_vocabulary", message: "Invalid vocabulary identifier" } }, { status: 422 });
         const entry = await env.DB.prepare("SELECT id, lemma AS term, COALESCE(ipa, '') AS phonetic, definition AS meaning, audio_url FROM vocab_entries WHERE (id = ? OR lemma = ?) AND commercial_safe = 1 AND license_tier = 'commercial_safe' ORDER BY frequency_rank IS NULL, frequency_rank LIMIT 1").bind(term, term).first<{ id: string; term: string; phonetic: string; meaning: string; audio_url: string | null }>();
