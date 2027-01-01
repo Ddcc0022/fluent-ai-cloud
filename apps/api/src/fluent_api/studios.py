@@ -189,8 +189,15 @@ def register_studio_routes(app, *, session_dep, account_dep, capacity_dep) -> No
         term = vocab_id.strip().lower()
         if not term or len(term) > 120:
             raise HTTPException(status_code=422, detail="Invalid vocabulary identifier")
+        from uuid import UUID
+        try:
+            normalized_uuid = str(UUID(vocab_id))
+        except ValueError:
+            normalized_uuid = None
+        id_condition = (VocabEntry.id == normalized_uuid) if normalized_uuid else None
+        lookup_condition = (id_condition | (VocabEntry.lemma == term)) if id_condition is not None else (VocabEntry.lemma == term)
         entry = await session.scalar(select(VocabEntry).where(
-            (VocabEntry.id == vocab_id) | (VocabEntry.lemma == term),
+            lookup_condition,
             VocabEntry.license_tier == "commercial_safe", VocabEntry.commercial_safe.is_(True),
         ).order_by(VocabEntry.frequency_rank.is_(None), VocabEntry.frequency_rank))
         if entry is None:
