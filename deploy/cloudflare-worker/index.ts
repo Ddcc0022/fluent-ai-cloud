@@ -333,11 +333,15 @@ export default {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
         const body = await readJson(request);
         if (body?.confirmation !== "DELETE MY DATA") return json({ error: { code: "invalid_confirmation", message: "Explicit deletion confirmation required" } }, { status: 422 });
-        await env.DB.prepare("DELETE FROM user_srs_cards WHERE user_id = ?").bind(userId).run();
-        await env.DB.prepare("DELETE FROM placement_attempts WHERE user_id = ?").bind(userId).run();
-        await env.DB.prepare("DELETE FROM cloud_sessions WHERE user_id = ?").bind(userId).run();
-        await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId).run();
-        return finish(json({ deleted: true, deleted_records: 1 }));
+        const [cardsDeleted, placementsDeleted, sessionsDeleted, usersDeleted] = await env.DB.batch([
+          env.DB.prepare("DELETE FROM user_srs_cards WHERE user_id = ?").bind(userId),
+          env.DB.prepare("DELETE FROM placement_attempts WHERE user_id = ?").bind(userId),
+          env.DB.prepare("DELETE FROM cloud_sessions WHERE user_id = ?").bind(userId),
+          env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+        ]);
+        const deletedRecords = [cardsDeleted, placementsDeleted, sessionsDeleted, usersDeleted]
+          .reduce((sum, result) => sum + (result.success ? (result.meta.changes ?? 0) : 0), 0);
+        return finish(json({ deleted: true, deleted_records: deletedRecords }));
       }
       if (path === "/api/v1/dictation/grade" && request.method === "POST") {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
@@ -504,8 +508,12 @@ export default {
         if (!userId) return json({ error: { code: "unauthenticated", message: "Authentication required" } }, { status: 401 });
         if (path === "/api/v1/speech/evaluate") {
           const contentType = request.headers.get("Content-Type") ?? "";
+          const invalidSpeech = (code: string, segmentId = "invalid") => finish(json({
+            ...unavailable("speech", code), status: "unavailable",
+            segment_id: segmentId, words: [], coaching_vi: [],
+          }));
           if (!contentType.toLowerCase().startsWith("multipart/form-data;")) {
-            return finish(json({ ...unavailable("speech", "invalid_content_type"), status: "unavailable", segment_id: "", words: [], coaching_vi: [] }));
+            return invalidSpeech("invalid_content_type");
           }
           const body = await request.formData();
           const audio = body.get("audio");
@@ -515,10 +523,13 @@ export default {
               || audio.size < 1 || audio.size > 10 * 1024 * 1024 || typeof reference !== "string"
               || !reference.trim() || reference.length > 2000 || typeof segment !== "string"
               || !segment.trim() || segment.length > 120) {
-            return finish(json({ ...unavailable("speech", "invalid_audio"), status: "unavailable", segment_id: "", words: [], coaching_vi: [] }));
+            return invalidSpeech("invalid_audio", typeof segment === "string" && segment.trim() && segment.length <= 120 ? segment : "invalid");
           }
           const user = await env.DB.prepare("SELECT audio_sample_consent FROM users WHERE id = ?").bind(userId).first<{ audio_sample_consent: number }>();
-          if (!user?.audio_sample_consent) return finish(json({ ...unavailable("speech", "audio_consent_required"), status: "unavailable" }));
+          if (!user?.audio_sample_consent) return finish(json({
+            ...unavailable("speech", "audio_consent_required"), status: "unavailable",
+            segment_id: segment, words: [], coaching_vi: [],
+          }));
           return finish(json({ ...unavailable("speech", "model_unavailable"), status: "unavailable", segment_id: segment, words: [], coaching_vi: [] }));
         }
         const body = await readJson(request);
@@ -531,7 +542,20 @@ export default {
           return finish(json({ available: false, hits: [], service: "rag", code: "not_configured" }));
         }
         if (path === "/api/v1/voice/route") {
-          if (!body || (body.platform !== undefined && !["ios", "android", "windows", "macos", "linux", "unknown"].includes(String(body.platform)))) {
+          const allowedVoiceFields = new Set(["platform", "user_agent", "available_memory_mb", "network_online",
+            "local_requested", "local_opt_in", "local_local_memory_gb"]);
+          if (!body || Object.keys(body).some((key) => !allowedVoiceFields.has(key))
+              || (body.platform !== undefined && !["ios", "android", "windows", "macos", "linux", "unknown"].includes(String(body.platform)))
+              || (body.user_agent !== undefined && (typeof body.user_agent !== "string" || body.user_agent.length > 512))
+              || (body.available_memory_mb !== undefined && body.available_memory_mb !== null
+                  && (!Number.isInteger(body.available_memory_mb) || Number(body.available_memory_mb) < 0
+                      || Number(body.available_memory_mb) > 1_000_000))
+              || (body.network_online !== undefined && typeof body.network_online !== "boolean")
+              || (body.local_requested !== undefined && typeof body.local_requested !== "boolean")
+              || (body.local_opt_in !== undefined && typeof body.local_opt_in !== "boolean")
+              || (body.local_local_memory_gb !== undefined && body.local_local_memory_gb !== null
+                  && (typeof body.local_local_memory_gb !== "number" || !Number.isFinite(body.local_local_memory_gb)
+                      || body.local_local_memory_gb < 0 || body.local_local_memory_gb > 64))) {
             return json({ error: { code: "invalid_voice", message: "Invalid voice route request" } }, { status: 422 });
           }
           return finish(json({ available: false, service: "voice", code: "not_configured",
