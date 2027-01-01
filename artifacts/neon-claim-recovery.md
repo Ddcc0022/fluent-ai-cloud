@@ -1,33 +1,32 @@
-# Restore FastAPI after the Neon Free project is claimed
+# Fluent AI — Neon Claim Recovery Verified (2027-01-01)
 
-The claimed project is `silent-pond-93671198`, branch `br-plain-surf-bsoxet2r`.
-FastAPI (`srv-dcrdp3uc6qcc739rpmhg`) is live but `/readyz` returns HTTP 500
-because its Render env still holds the pre-claim Neon password. Neon's
-claim transition rotated/invalidated credentials and the local CLI reports that
-it no longer has an identity assertion for the claimed project.
+- The Neon project `silent-pond-93671198` was claimed and the CLI OAuth
+  session now maps to `nmnghia3011@gmail.com`. The CLI fetched the current
+  pooled and direct connection strings for branch `br-plain-surf-bsoxet2r`;
+  they were written only to temporary/high-restriction files, applied to
+  Render environment and GitHub Actions secrets, then the temporary files were
+  deleted. No connection string is printed or committed here.
+- Render service `fluent-ai-fastapi-free` is `live` after redeploy. `/readyz`
+  returns HTTP 200 with `{"status":"ready","database":"connected","cloud_only":true}`.
+  A post-claim `POST /api/v1/auth/register` returned HTTP `201`, showing FastAPI
+  is once again reading and writing the claimed Neon PostgreSQL database.
+- The static preview remains at https://ddcc0022.github.io/fluent-ai-cloud/ and
+  points to `https://fluent-ai-fastapi-free.onrender.com`. Render Free still
+  sleeps after idle time and has a 50–60 second cold start; it is not a 24/7
+  SLA.
+- GitHub Actions secrets now hold the refreshed pooled/direct Neon URLs
+  (names only checked). The old local `%TEMP%` connection file was removed.
 
-1. Sign in at https://console.neon.tech, open the claimed project, branch
-   `br-plain-surf-bsoxet2r`, and copy the **new pooled connection string**
-   and the **direct/unpooled connection string** for role `neondb_owner`.
-   Do not send the strings in chat.
-2. In Render Dashboard, open `fluent-ai-fastapi-free` → Environment and replace
-   `DATABASE_URL` (pooled) and `DATABASE_DIRECT_URL` (direct). Render starts the
-   Python service on Python 3.12.10 and its code accepts Neon's URL options.
-3. Save; wait for the new Render deploy to become `live`. Hit
-   https://fluent-ai-fastapi-free.onrender.com/readyz. It should return
-   `{"status":"ready","database":"connected","cloud_only":true}` with HTTP 200.
-4. Update GitHub Actions Secrets `NEON_DATABASE_URL` and
-   `NEON_DATABASE_URL_DIRECT` with the same new strings; delete any
-   `%TEMP%\fluent-neon-claim\.env` holding the old password.
-5. Redeploy a no-op change (or API trigger) if the app cached a failed pool;
-   verify a test registration and login, including a page reload checking
-   `/api/v1/auth/refresh`.
-6. Revoke the Render API key previously shared in chat/deployed logs; create a
-   new scoped key with Services Read/Write, and replace `RENDER_API_KEY` in
-   GitHub Actions secrets.
+## Remaining security and product work
 
-The optional `fluent-lt-free` and `fluent-writing-eval-free` Render services
-were suspended because LanguageTool 6.8 on 512 MB stayed unstable for
-`/v2/check`; do not wire them into the writing gateway until a stable free
-runtime is found. R2 remains disabled (Cloudflare requires enabling R2 with a
-billing method; no paid plan is approved).
+- Revoke the Render API key shared in chat and replace it with a new
+  least-privilege key; also rotate the password originally exposed in the
+  previous Render env API response. Do not post secrets in chat.
+- LanguageTool 6.8 was tested on Render Free 512 MB: it booted and served
+  `/v2/languages`, but `/v2/check` timed out and the service restarted even at
+  lower heap/one thread. The LT and writing-eval Render services were suspended
+  and are not wired into the gateway.
+- R2 remains disabled (Cloudflare requires enabling R2 through a billing-method
+  flow; not purchased). Large-scale curriculum/AI data, real RAG uploads,
+  speech/voice/deep-writing models, QLoRA training, under-600 ms latency,
+  continuous uptime and full Browser Subagent E2E verification remain open.
