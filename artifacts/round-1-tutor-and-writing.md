@@ -81,3 +81,12 @@
 ### Still open / honest limits
 - The 30 lessons are a **seed SQL file** — not yet applied to live D1 (no Cloudflare credentials here). Apply with wrangler to make them live.
 - Reading lessons are heuristic-CEFR labelled and titled "(Simple English Wikipedia)"; no comprehension questions generated for them yet.
+## Round 4 — Apache-2.0 CEFR vocabulary seed (A1–C2)
+- Added `curriculum/cefr_vocab_seed.py` streaming `Alex123321/english_cefr_dataset` (Apache-2.0, pinned `e2516b85`, file `unified_dataset.csv`) — columns `ud_word`, `ud_word_level`, `ud_word_pos`; 18,995 rows total, all 6 CEFR levels.
+- Stratified sampling across levels (so a deck is not skewed to C1); honest gloss: `"pos · LEVEL (CEFR level from the source list; dictionary gloss pending)"`, `usage_policy=cefr_level_only_gloss_pending`, `license=Apache-2.0`, `commercial_safe=1`.
+- Generated `deploy/cloudflare-worker/seed-cefr-vocab.sql`: **467 vocab_entries** across A1–C2 (A1 71, A2 78, B1 76, B2 83, C1 80, C2 79), validated by loading into SQLite with the D1 schema and running the worker vocab lookup query (works).
+- Tests: harvester 36 (was 33). Commits: 9ea561e→…; this round 17fcce6.
+
+### Still open
+- Both seed SQL files (reading 30 lessons, vocab 467 words) are **not yet applied to live D1** — no Cloudflare credentials here; operator runs wrangler d1 execute (documented in deploy/cloudflare-worker/README.md).
+- No dictionary definitions yet (gloss placeholder only).
